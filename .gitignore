@@ -1,0 +1,13 @@
+node_modules/
+.cache/
+.tools/
+.hackathon/
+.private/
+.vercel/
+.env*
+*.dpapi
+*.pem
+*.key
+*.log
+dist/
+deliverables/

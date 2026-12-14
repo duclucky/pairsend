@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {preview} from './preview.mjs'
+import {startChain} from './chain.mjs'
+import {rpcUrl,explorer,valid,units,display,realm,demoPayer,demoRecipient} from './dist/onyx/network.mjs'
+if(existsSync('../.cache/browsers'))process.env.PLAYWRIGHT_BROWSERS_PATH ||=resolve('../.cache/browsers')
+const {chromium}=await import('@playwright/test')
+const app=await preview(0)
+const browser=await chromium.launch()
+const live=process.argv.includes('--live')
+let local
+const errors=[],bodies=[],calls=[]
+async function visit(w){
+  const page=await browser.newPage({viewport:{width:w,height:925}})
+  page.setDefaultTimeout(14000)
+  page.on('pageerror',e=>errors.push(e.name))
+  page.on('request',r=>bodies.push(r.url(),r.postData()||''))
+  if(local){
+    // Production bundle is untouched. Swap only public network constants for the isolated chain.
+    await page.route('**/network.mjs',r=>r.fulfill({contentType:'text/javascript',body:readFileSync('dist/onyx/network.mjs','utf8')
+      .replaceAll(realm,local.realm).replaceAll('onyx-1',local.chain)
+      .replaceAll(demoPayer,local.accounts.Ana).replaceAll(demoRecipient,local.accounts.Bao)}))
+    await page.route(rpcUrl+'/',async r=>{
+      if(await page.evaluate(()=>window.down===true))return r.abort()
+      const params=r.request().postDataJSON()
+      assert.ok(['status','abci_query'].includes(params.method))
+      const res=await fetch(local.endpoint,{method:'POST',body:JSON.stringify(params),headers:{'content-type':'application/json'}})
+      await r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:await res.text()})
+    })
+    await page.exposeFunction('localTx',request=>{
+      const {messages,networkInfo}=request
+      assert.equal(messages.length,1)
+      assert.equal(networkInfo.chainId,local.chain)
+      assert.equal(messages[0].type,'/vm.m_call')
+      const {caller,pkg_path,func,send,args}=messages[0].value
+      assert.equal(pkg_path,local.realm)
+      const who=Object.keys(local.accounts).find(n=>local.accounts[n]===caller)
+      assert.ok(who)
+      calls.push(JSON.stringify(request))
+      const tx=local.invoke(who,func,args,send?parseInt(send):0)
+      assert.ok(tx.ok,tx.error)
+      return {status:'success',data:{hash:tx.hash}}
+    })
+    await page.addInitScript(({accounts,chain})=>{
+      window.who='Ana';window.chain=chain
+      window.adena={
+        AddEstablish:async()=>({status:'success'}),
+        GetAccount:async()=>({status:'success',data:{address:accounts[window.who],chainId:window.chain}}),
+        DoContract:async req=>{
+          if(window.decline)return {status:'failed',type:'SIGN_REJECTED'}
+          const res=await window.localTx(req)
+          if(window.drop)window.down=true
+          return res
+        }
+      }
+    },{accounts:local.accounts,chain:local.chain})
+  }
+  await page.goto(app.url)
+  await page.waitForFunction(()=>document.querySelector('#height').innerText.includes('#'))
+  return page
+}
+const fit=async p=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+const wait=(p,id,s)=>p.waitForFunction(([id,s])=>document.getElementById(id).innerText.includes(s),[id,s])
+const close=p=>p.click('#closeModal')
+const submit=p=>p.click('#detail .primary')
+async function switchTo(p,n){
+  if(await p.innerText('#connect')==='Disconnect'){
+    await p.click('#connect')
+    await wait(p,'feed','Live receipts')
+  }
+  await p.evaluate(x=>window.who=x,n)
+  await p.click('#connect')
+  await wait(p,'feed','My transfers')
+}
+try{
+  assert(valid(demoPayer)&&valid(demoRecipient))
+  assert(!valid(demoPayer.slice(0,-1)+'q'))
+  assert.equal(display(units('1.004500')),'1.0045')
+  assert.throws(()=>units('0.0000001'))
+  if(live){
+    const p=await visit(1280)
+    await wait(p,'items','Collected')
+    await wait(p,'items','Refunded')
+    await p.click('#connect')
+    await wait(p,'error','Adena')
+    await p.fill('#number','1')
+    await p.click('#search button')
+    await wait(p,'detail','Collected')
+    assert.equal(await p.getAttribute('#detail a','href'),explorer+':1')
+    await close(p)
+    await p.reload()
+    await wait(p,'items','Collected')
+    for(const width of [1280,820,375,320]){
+      await p.setViewportSize({width,height:940});await fit(p)
+      if([1280,375].includes(width))await p.screenshot({path:'../../.hackathon/evidence/onyx-'+width+'.png',fullPage:true})
+    }
+    console.log('PASS live read-only RPC and browser receipts, no extension fallback, four widths')
+  }else{
+    local=await startChain()
+    const {Ana,Bao,Minh}=local.accounts
+    const a=await visit(1280),b=await visit(375)
+    await a.evaluate(()=>window.chain='gnoland-1')
+    await a.click('#connect')
+    await wait(a,'error','Switch Adena')
+    await a.evaluate(chain=>window.chain=chain,local.chain)
+    await switchTo(a,'Ana');await switchTo(b,'Bao')
+    await b.click('[data-tab="request"]')
+    await b.fill('#ask','11.000001')
+    await b.click('#request button')
+    await b.waitForSelector('#detail canvas')
+    assert.ok(await b.locator('canvas').evaluate(c=>c.width>130))
+    await fit(b);await close(b)
+    await a.goto(app.url+'/#request='+Bao+'&ugnot=11000001')
+    await a.waitForFunction(()=>document.querySelector('#to').value.startsWith('g1'))
+    assert.equal(await a.inputValue('#amount'),'11.000001')
+    await wait(a,'risk','Large first')
+    const review=async()=>{await a.click('#send .primary');await wait(a,'heading','Check recipient')}
+    await review()
+    await a.evaluate(()=>window.who='Minh')
+    await submit(a);await wait(a,'modalError','changed')
+    await close(a)
+    await a.evaluate(()=>{window.who='Ana';window.decline=true})
+    await review();await submit(a);await wait(a,'detail','declined')
+    assert.equal(calls.length,0);await close(a)
+    console.log('PASS request QR and prefill, precision, network mismatch, account change, cancellation')
+    await a.evaluate(()=>{window.decline=false;window.drop=true})
+    await review();await submit(a);await wait(a,'heading','Check payment status')
+    await a.evaluate(()=>{window.down=false;window.drop=false})
+    await submit(a);await wait(a,'heading','locked')
+    await a.click('#detail .secondary')
+    const token=await a.innerText('.code')
+    assert.ok(token.startsWith('ps1.1.'))
+    assert.equal(calls.length,1)
+    assert.equal(await local.custody(),11000001)
+    a.once('dialog',d=>d.accept())
+    await close(a)
+    await switchTo(b,'Minh')
+    await b.click('[data-tab="claim"]')
+    await b.fill('#ticket',token)
+    await b.click('#claim button')
+    await wait(b,'error','different wallet')
+    await switchTo(b,'Bao')
+    await b.fill('#ticket',token)
+    await b.click('#claim button')
+    await wait(b,'heading','Ticket verified')
+    await fit(b)
+    await submit(b);await wait(b,'detail','Collected')
+    assert.equal(await local.custody(),0)
+    assert.ok([...bodies,...calls].every(t=>!t.includes(token.split('.')[2])))
+    console.log('PASS post-broadcast RPC failure, ticket recovery without duplicate, wrong wallet, correct signed claim, no raw ticket in adapter or requests')
+    await a.click('#contacts');await a.waitForSelector('#detail .mono')
+    await a.click('#detail .mono')
+    assert.equal(await a.inputValue('#to'),Bao)
+    await a.fill('#to',Minh);await a.fill('#amount','2')
+    await a.click('#send .primary')
+    await wait(a,'error','cannot be changed')
+    await a.fill('#to',Bao)
+    await review();await wait(a,'detail','Paired via');await close(a)
+    const fake='aa'.repeat(32)
+    assert.ok(local.invoke('Ana','Lock',[Bao,fake,3,1],500000).ok)
+    const p=await local.receipt(2)
+    for(let i=0;i<20&&await local.height()<p.cutoff;i++)await a.waitForTimeout(500)
+    await a.click('#refunds')
+    await a.waitForSelector('#detail .secondary')
+    await a.click('#detail .secondary')
+    await wait(a,'detail','Refundable')
+    await submit(a);await wait(a,'detail','Refunded')
+    assert.equal(await local.custody(),0)
+    console.log('PASS verified route, changed recipient blocked, sender refund. Adena API is a test double backed by signed local Gno transactions.')
+  }
+  assert.deepEqual(errors,[])
+}finally{await browser.close();local?.close();app.close()}

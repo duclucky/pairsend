@@ -1,0 +1,24 @@
+{
+  "name": "pairsend-local",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test-unit.mjs && node test-chain.mjs && node test-browser.mjs",
+    "record": "node record.mjs",
+    "build:onyx": "node build-onyx.mjs",
+    "preview:onyx": "npm run build:onyx && node preview.mjs",
+    "test:onyx": "npm run build:onyx && node test-onyx.mjs && node test-onyx.mjs --live",
+    "test:settlements": "node test-settlements.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  },
+  "dependencies": {
+    "@scure/base": "1.2.6",
+    "qrcode-generator": "2.0.4"
+  }
+}

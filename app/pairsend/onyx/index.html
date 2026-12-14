@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://rpc.onyx.testnets.gno.land; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PairSend · Onyx testnet</title>
+<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./onyx.css">
+<script type="module" src="./client.mjs"></script>
+</head>
+<body>
+<header><div class="wrap line">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8v12c0 9-9 15-16 18C13 35 4 29 4 20V8z" fill="#125740" stroke="none"/><path d="M10 20h18m-7-7 7 7-7 7" stroke="#cefa91" stroke-width="3.5"/><path d="M12 13l7 7-7 7" stroke="#fff" stroke-width="3.5"/></svg>PairSend</div>
+<div class="tools"><span class="network"><i></i>Onyx testnet</span><button id="help" class="link">Guide</button><button id="connect">Connect Adena</button></div></div></header>
+<main class="wrap">
+<div class="line title"><div><h1>Protected payments</h1><p>The recipient needs their wallet and a separate ticket.</p></div><span id="height">Checking Onyx…</span></div>
+<div id="warning" role="alert" hidden></div>
+<div class="grid">
+<section class="card form">
+<nav><button data-tab="send" aria-pressed="true">↗ Send</button><button data-tab="claim">↙ Receive</button><button data-tab="request">Request</button></nav>
+<form id="send">
+<label for="amount">Amount</label><div class="amount"><input id="amount" placeholder="0.00" autocomplete="off" inputmode="decimal" maxlength="13" required><span class="coin">G</span>GNOT</div>
+<div class="label line"><label for="to">Recipient address</label><button class="link" type="button" id="contacts">Verified contacts</button></div>
+<input id="to" class="field mono" placeholder="g1…   Self-custody wallet" autocomplete="off" spellcheck="false" required maxlength="80">
+<p id="risk" role="status"></p>
+<label for="blocks">Claim window</label><div class="window"><select id="blocks"><option value="60">60 blocks</option><option value="300" selected>300 blocks</option><option value="900">900 blocks</option><option value="3600">3,600 blocks</option></select></div>
+<div class="notice"><div><b>Keep the ticket separate</b><p>Check the full wallet address. Share the ticket privately through a channel you already trust. Never use an exchange address.</p></div></div>
+<button class="primary">Review transfer →</button>
+</form>
+<form hidden id="claim"><h2>Collect a transfer</h2><p>Paste the private ticket in the receiving wallet’s browser. Never enter your seed phrase.</p>
+<label for="ticket">Private ticket</label><textarea id="ticket" rows="4" autocomplete="off" spellcheck="false" placeholder="ps1.…" required></textarea>
+<p>The ticket stays in this tab. The wallet signs a claim containing a separate cryptographic proof.</p>
+<button class="primary">Verify ticket</button></form>
+<form hidden id="request"><h2>Request a payment</h2><p>Share a link or QR code containing only your address and requested amount. Confirm the request with the payer separately.</p>
+<label for="ask">Amount in test GNOT</label><input id="ask" class="field" inputmode="decimal" placeholder="0.00" required>
+<button class="primary">Create request</button></form>
+<p id="error" class="error" role="alert" hidden></p>
+</section>
+<aside>
+<section class="balance">
+<svg class="art" viewBox="0 0 280 220" aria-hidden="true"><g id="curves" transform="translate(175 107) rotate(-32)"></g></svg>
+<div class="line"><span id="owner">Total in escrow · all wallets</span><span class="test">ONYX · TEST</span></div>
+<div class="total"><strong id="balance">—</strong> GNOT</div>
+<button id="address">View public realm ↗</button>
+<div class="held line"><span id="summary">Read-only access</span><button id="refunds">Refund center ↗</button></div>
+</section>
+<section class="card history">
+<div class="line"><h2 id="feed">Live receipts</h2><button id="reload" class="link">Refresh ↻</button></div>
+<div id="items"></div><button id="more" hidden class="link">Load earlier transfers</button>
+<form id="search"><input id="number" type="number" min="1" max="999999999" required placeholder="Transfer number" aria-label="Transfer number"><button class="primary">Verify</button></form>
+<small id="origin">Public test payments between two project wallets.</small>
+</section>
+</aside></div>
+<footer class="line"><span>Onyx only · Test tokens · Experimental software</span><div><a href="https://faucet.gno.land/" target="_blank" rel="noreferrer">Test faucet ↗</a> · <a id="realm" target="_blank" rel="noreferrer">Gno realm ↗</a></div></footer>
+</main>
+<dialog id="dialog" aria-labelledby="heading"><button id="closeModal" aria-label="Close">×</button><h2 id="heading"></h2><div id="detail"></div><p id="modalError" class="error" role="alert" hidden></p></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
