@@ -1,5 +1,13 @@
 # PairSend
 
+## V2 mainnet verification
+
+The V2 deployment transaction is in block 2349018. [Approval status](https://gpas.gno.land/?path=gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) and [V2 client](https://pairsend.vercel.app/v2/) can be checked without connecting a wallet. A visible pending tab checks every 30 seconds. Only the live package with the expected source and creator can open the payment interface.
+
+Run `npm run build` and `node verify-v2.mjs` to check the signed package against two public RPC providers. Add `--require-live` to exit with code 2 while activation is pending. After activation the verifier compares both files and reads custody and recent receipts. It never requests a signature. Run `node test-v2.mjs --production` for browser checks.
+
+V2 caps storage at 0.125 GNOT for Lock and 0.005 GNOT for either settlement. The review shows the amount plus the storage ceiling before gas. Check the actual deposit and network fee in Adena. Each settlement needs a separate signature. Keep a private copy of the ticket until the transfer is settled.
+
 ## Compact storage release
 
 Historical receipts and the original clients use `realm/`. [V2 status](https://pairsend.vercel.app/v2/) checks the new mainnet package before enabling the wallet. The separate candidate in `realm-v2/` stores up to 12 records per page, changes one state byte at settlement and archives wallet history in 12-ID pages. It uses the full SHA-256 digest of a fixed-width payer and public key for the reuse index. It preserves the receipt format and Ed25519 proof fields. A different realm path gives signatures a separate domain.

@@ -68,7 +68,10 @@ function button(label,run,cls='primary',parent=detail){
   b.onclick=()=>safe(run)
   return b
 }
+let issuedRecord=null
 function start(title){
+  issuedRecord=null
+  $('toast').hidden=true
   $('heading').textContent=title
   $('modalError').hidden=true
   detail.replaceChildren()
@@ -76,7 +79,7 @@ function start(title){
   modal.scrollTop=0
 }
 function dismiss(){
-  secret='';pending=false
+  secret='';pending=false;issuedRecord=null
   $('toast').hidden=true
   modal.close()
   detail.replaceChildren()
@@ -102,7 +105,17 @@ $('visibility').onclick=()=>{
   $('visibility').textContent='Hide'
   $('visibility').setAttribute('aria-pressed','true')
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hideTicket()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    hideTicket()
+    const code=detail.querySelector('.code')
+    if(secret&&code){
+      code.remove()
+      detail.querySelector('canvas')?.remove()
+      detail.querySelector('.ticketReveal')?.removeAttribute('hidden')
+    }
+  }
+})
 function tab(id){
   hideTicket()
   for(const b of document.querySelectorAll('[data-tab]')){
@@ -318,9 +331,21 @@ function facts(p,amount=true){
   if(p.cutoff)row(p.status==='locked'?'Claim before':'Cutoff','Block #'+p.cutoff)
   if(p.via)row('Paired via','#'+p.via)
 }
-function costs(func){
-  row('Storage limit',price(depositLimit(func)))
-  node(detail,'p','Review the fee and storage deposit in Adena. The deposit is separate from the payment amount.')
+function costs(func,amount=0,available){
+  const limit=BigInt(depositLimit(func))
+  const principal=BigInt(amount)
+  row('Storage limit',price(limit))
+  if(func==='Lock'){
+    row('Max before gas',price(principal+limit))
+    if(available<=principal+limit){
+      node(detail,'p','Your balance is '+price(available)+'. It may not cover the full deposit and network fee. Check the total in Adena.','costWarning')
+    }else if(principal<limit){
+      node(detail,'p','The storage deposit could exceed this payment. Check the final cost in Adena.','costWarning')
+    }
+    node(detail,'p','Actual storage can be lower than the limit. A refund returns the principal only. Network fees apply separately.')
+  }else{
+    node(detail,'p','The storage limit is a maximum. Check the separate network fee in Adena. You may receive less after fees.')
+  }
 }
 function showReceipt(p){
   start('Transfer #'+p.id)
@@ -374,9 +399,41 @@ function issued(p,key){
   button('Copy ticket',()=>copy(text))
   const reveal=button('Reveal ticket and QR',()=>{
     node(detail,'div',text,'code')
-    draw(text);reveal.remove()
-  },'secondary')
+    draw(text);reveal.hidden=true
+  },'secondary ticketReveal')
   button('I saved the ticket',()=>{dismiss();note('Ticket cleared from this view.')},'link')
+  const tracker=node(detail,'div','','ticketStatus')
+  const label=node(tracker,'span','Waiting for collection')
+  label.setAttribute('role','status')
+  issuedRecord={payment:p,label}
+  button('Check status',()=>trackIssued(true),'link',tracker)
+}
+// Keep the only copy while the payment can still be collected. Once the
+// chain confirms expiry, show a fresh receipt without starting a refund.
+async function trackIssued(manual=false){
+  const current=issuedRecord
+  if(!current||current.reading||!secret)return
+  const {payment:prior,label}=current
+  current.reading=true
+  try{
+    const [h,p]=await Promise.all([height(),receipt(prior.id)])
+    if(issuedRecord!==current||!modal.open||!secret)return
+    if(['id','from','to','cutoff','amount','ticket','via'].some(k=>p[k]!==prior[k]))throw Error('Receipt changed. Keep the ticket and verify on Gno.')
+    if(p.status==='locked'&&h<p.cutoff){
+      const left=p.cutoff-h
+      label.textContent=left+' block'+(left===1?'':'s')+' left to collect'
+      return
+    }
+    if(!manual&&busy)return
+    updateHeight(h)
+    secret=''
+    showReceipt(p)
+    await after()
+  }catch(e){
+    if(issuedRecord!==current)return
+    label.textContent='Status unavailable. Keep this ticket.'
+    if(manual)throw e
+  }finally{current.reading=false}
 }
 async function after(){
   try{await refresh()}catch{note('Refresh activity to update balances.')}
@@ -423,12 +480,13 @@ form('send',async()=>{
   const a=await checked()
   if(a===to)throw Error('Enter a valid Gno recipient other than yourself.')
   if(selected&&selected.to!==to)throw Error('A paired destination cannot be changed. Clear it in Verified contacts.')
-  if(BigInt(await balance(a))<=BigInt(amount))throw Error('Insufficient '+currency+' for the transfer and fees.')
+  const available=BigInt(await balance(a))
+  if(available<=BigInt(amount))throw Error('Insufficient '+currency+' for the transfer and fees.')
   const via=selected?.id||contacts().get(to)?.id||0
   start('Check recipient')
   facts({from:a,to,amount,via})
   row('Claim window',blocks+' blocks')
-  costs('Lock')
+  costs('Lock',amount,available)
   node(detail,'p',risk())
   node(detail,'p',(main?'Real GNOT will be locked on mainnet. ':'Test tokens only. ')+'Use a self-custody wallet. No early cancellation. Refunds require a separate transaction.')
   button('Lock '+price(amount),async()=>{
@@ -438,8 +496,16 @@ form('send',async()=>{
 })
 form('claim',async()=>{
   const token=$('ticket').value.trim()
-  if(v2&&!token.startsWith('ps2.'))throw Error('Use a V2 ticket here. Open PairSend V1 for a ps1 ticket.')
-  if(!v2&&token.startsWith('ps2.'))throw Error('Open PairSend V2 for this ticket.')
+  if((v2&&token.startsWith('ps1.'))||(!v2&&token.startsWith('ps2.'))){
+    hideTicket()
+    $('error').hidden=false
+    $('error').textContent='This ticket belongs to '+(v2?'V1':'V2')+'. Paste it again on the matching page.'
+    const link=node($('error'),'a',v2?'Open V1':'Open V2')
+    link.href=v2?'/':'/v2/'
+    link.rel='noreferrer'
+    return
+  }
+  if(v2&&!token.startsWith('ps2.'))throw Error('Paste a complete PairSend V2 ticket.')
   const {id,secret:material}=unpack(v2?'ps1.'+token.slice(4):token)
   const a=await checked()
   const [p,h]=await Promise.all([receipt(id),height()])
@@ -497,8 +563,16 @@ $('blocks').onchange=duration
 duration()
 function requestLink(){
   const params=new URLSearchParams(location.hash.slice(1))
+  const ambiguous=['network','request','receipt','ugnot','version'].some(k=>params.getAll(k).length>1)
+    ||(params.has('receipt')&&(params.has('request')||params.has('ugnot')))
+  if(ambiguous){
+    selected=null;tab('send');$('amount').value=$('to').value='';risk()
+    $('error').hidden=false
+    $('error').textContent='This link is ambiguous. Ask for a new payment request or receipt.'
+    return
+  }
   if((params.has('receipt')||params.has('request'))&&
-    (params.getAll('version').length>1||(params.get('version')??'1')!==(v2?'2':'1'))){
+    (params.get('version')??'1')!==(v2?'2':'1')){
     selected=null;tab('send');$('amount').value=$('to').value='';risk()
     $('error').hidden=false
     $('error').textContent='This link belongs to another PairSend version. Open the original link.'
@@ -545,7 +619,11 @@ refresh().catch(()=>{if(latest===1)offline()})
 if(location.hash)await safe(requestLink)
 let polls=0
 setInterval(async()=>{
-  if(document.hidden||busy||modal.open)return
+  if(document.hidden||busy)return
+  if(modal.open){
+    if(issuedRecord)await trackIssued()
+    return
+  }
   try{
     const h=await height()
     if(!busy&&!modal.open){

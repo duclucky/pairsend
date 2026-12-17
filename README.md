@@ -12,6 +12,8 @@ The 107-second [walkthrough](https://raw.githubusercontent.com/duclucky/pairsend
 
 [Check V2 status](https://pairsend.vercel.app/v2/) · [V2 source](app/pairsend/realm-v2/escrow.gno)
 
+The [V2 deployment](https://gpas.gno.land/?path=gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) was included in mainnet block 2349018. Run `node verify-v2.mjs --require-live` in `app/pairsend` after building to check the transaction and package using two RPC providers. A pending deployment returns exit code 2.
+
 The V2 page checks the mainnet package, creator and exact source before opening wallet access. The original website still handles V1 links, ps1 tickets and refunds. V2 uses separate receipt numbers and ps2 tickets.
 
 In two isolated local runs with 26 locks, 25 claims and one refund per version, deposits fell from 4.8049 to 1.0283 test GNOT and total gas rose 8.9%. These measurements exclude package deployment and do not predict the cost of a particular mainnet transfer. Run `npm run test:storage` in `app/pairsend` to reproduce the comparison.

@@ -4,7 +4,15 @@
     <p class="eyebrow">Gno Mainnet · V2</p>
     <h1 id="versionTitle">Checking PairSend V2</h1>
     <p id="versionStatus" role="status" aria-live="polite">Checking the package before opening payments.</p>
+    <div id="activation" hidden>
+      <div class="gateLine"><span>Published</span><strong id="publishBlock"></strong></div>
+      <div class="gateLine"><span>Scheduled activation</span><time id="activationTime"></time></div>
+      <a href="https://gpas.gno.land/" id="gpas" target="_blank" rel="noreferrer">View approval on Gno ↗</a>
+    </div>
     <a class="primary" href="/">Open PairSend V1 <span aria-hidden="true">→</span></a>
-    <button class="link" id="versionRetry" disabled>Check again</button>
+    <div class="gateLine gateRefresh">
+      <span id="gateHint">Checking the chain…</span>
+      <button class="link" id="versionRetry" disabled>Check again</button>
+    </div>
   </section>
 </main>
