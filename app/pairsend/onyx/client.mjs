@@ -534,7 +534,8 @@ $('help').onclick=()=>safe(()=>{
   node(detail,'p','Use two self-custody wallets on '+network+'. Both need '+currency+' for fees. Connect Adena, enter the recipient address, and check the exact amount and network in the wallet.')
   node(detail,'p','Share the ticket over a separate trusted channel. A person who controls both the named wallet and the ticket can collect. A transfer made outside PairSend cannot be recovered here.')
   node(detail,'p','If this site goes offline, open the realm on gnoweb, look up the number and sign Refund with that number from the original wallet at or after cutoff. Never enter the ticket in gnoweb.')
-  if(main)node(detail,'p','This app is unaudited. To try the flow using test tokens, select Onyx testnet in the network menu.')
+  if(main)node(detail,'p','This app is unaudited. Gno Mainnet uses real GNOT. Check the recipient, storage deposit and network fee before signing.')
+  if(v2)button('View V2 receipt #1',()=>inspect(1),'secondary')
   if(!v2)button('View a collected payment',()=>inspect(1),'secondary')
   if(!v2)button('View a refunded payment',()=>inspect(2),'secondary')
   const link=node(detail,'a','Open the realm ↗','link')
@@ -546,8 +547,10 @@ $('curves').replaceChildren(...Array.from({length:53},(_,i)=>{
   el.setAttribute('opacity',.38+Math.sin(i/12)*.25)
   return el
 }))
-$('net').addEventListener('keydown',e=>{if(e.key==='Escape')$('net').open=false})
-document.addEventListener('click',e=>{if(!$('net').contains(e.target))$('net').open=false})
+if(!main){
+  $('net').addEventListener('keydown',e=>{if(e.key==='Escape')$('net').open=false})
+  document.addEventListener('click',e=>{if(!$('net').contains(e.target))$('net').open=false})
+}
 $('paste').onclick=()=>safe(async()=>{
   let a
   try{a=(await navigator.clipboard.readText()).trim()}catch{throw Error('Paste the recipient address directly in the address field.')}

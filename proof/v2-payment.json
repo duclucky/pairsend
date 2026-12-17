@@ -1,0 +1,55 @@
+{
+  "checkedAt": "2026-12-17T15:02:33.994Z",
+  "head": 2350126,
+  "chain": "gnoland-1",
+  "realm": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow",
+  "id": 1,
+  "from": "g1ghr0ew8cm530t8rfrh7k6dfl23c6umstjhk7jr",
+  "to": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+  "amount": "1000",
+  "cutoff": 2350112,
+  "status": "refunded",
+  "unit": "ugnot",
+  "custodyAtCheck": 0,
+  "fees": 9182,
+  "deposits": 86900,
+  "gasUsed": 8347570,
+  "txs": [
+    {
+      "action": "Lock",
+      "hash": "PyxvfNDwqSLAdTS99befWJcFRh8l/GAzF6BpHr9fFjw=",
+      "height": 2350052,
+      "time": "2026-12-17T14:57:35.838327852Z",
+      "fee": 5235,
+      "deposit": 86900,
+      "bytesDelta": 869,
+      "gasUsed": "4759127",
+      "transfers": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1ghr0ew8cm530t8rfrh7k6dfl23c6umstjhk7jr",
+          "to": "g1sckl65jt673ws3pc939vfsamjvwd7pg3cu7pz8",
+          "coins": "1000ugnot"
+        }
+      ]
+    },
+    {
+      "action": "Refund",
+      "hash": "ZA3GcrugQHFCwYEPOgZ6GiIWbbQmrrgC4YmdUes8Fhs=",
+      "height": 2350117,
+      "time": "2026-12-17T15:01:53.933774841Z",
+      "fee": 3947,
+      "deposit": 0,
+      "bytesDelta": 0,
+      "gasUsed": "3588443",
+      "transfers": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1sckl65jt673ws3pc939vfsamjvwd7pg3cu7pz8",
+          "to": "g1ghr0ew8cm530t8rfrh7k6dfl23c6umstjhk7jr",
+          "coins": "1000ugnot"
+        }
+      ]
+    }
+  ]
+}

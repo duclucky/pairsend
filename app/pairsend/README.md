@@ -2,15 +2,17 @@
 
 ## V2 mainnet verification
 
-The V2 deployment transaction is in block 2349018. [Approval status](https://gpas.gno.land/?path=gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) and [V2 client](https://pairsend.vercel.app/v2/) can be checked without connecting a wallet. A visible pending tab checks every 30 seconds. Only the live package with the expected source and creator can open the payment interface.
+Gno Mainnet activated [PairSend V2](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) at block 2349940 after deployment in block 2349018. [Approval status](https://gpas.gno.land/?path=gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) and [V2 client](https://pairsend.vercel.app/v2/) can be checked without connecting a wallet. A visible pending tab checks every 30 seconds. Only the live package with the expected source and creator can open the payment interface.
 
 Run `npm run build` and `node verify-v2.mjs` to check the signed package against two public RPC providers. Add `--require-live` to exit with code 2 while activation is pending. After activation the verifier compares both files and reads custody and recent receipts. It never requests a signature. Run `node test-v2.mjs --production` for browser checks.
+
+Run `node verify-v2-payment.mjs` after building to check [receipt 1](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow:1), transaction inclusion, storage events and the transfer back to the sender. [Both signed calls](https://github.com/duclucky/pairsend/blob/main/proof/v2-payment.json) used Adena. Lock moved 0.001 GNOT at block 2350052 and Refund returned it at 2350117 after the 2350112 cutoff. Total storage was 0.0869 GNOT and fees were 0.009182 GNOT. The client offers this receipt under **How it works**. Future custody can change as other people use the realm.
 
 V2 caps storage at 0.125 GNOT for Lock and 0.005 GNOT for either settlement. The review shows the amount plus the storage ceiling before gas. Check the actual deposit and network fee in Adena. Each settlement needs a separate signature. Keep a private copy of the ticket until the transfer is settled.
 
 ## Compact storage release
 
-Historical receipts and the original clients use `realm/`. [V2 status](https://pairsend.vercel.app/v2/) checks the new mainnet package before enabling the wallet. The separate candidate in `realm-v2/` stores up to 12 records per page, changes one state byte at settlement and archives wallet history in 12-ID pages. It uses the full SHA-256 digest of a fixed-width payer and public key for the reuse index. It preserves the receipt format and Ed25519 proof fields. A different realm path gives signatures a separate domain.
+Historical receipts and the original clients use `realm/`. [V2 status](https://pairsend.vercel.app/v2/) checks the new mainnet package before enabling the wallet. The live mainnet package in `realm-v2/` stores up to 12 records per page, changes one state byte at settlement and archives wallet history in 12-ID pages. It uses the full SHA-256 digest of a fixed-width payer and public key for the reuse index. It preserves the receipt format and Ed25519 proof fields. A different realm path gives signatures a separate domain.
 
 From this directory with the same Gno tools, Node dependencies and Chromium as the original tests, run these commands.
 
@@ -25,13 +27,13 @@ Do not redirect a v1 ticket or receipt number to v2. V2 uses the separate /pairs
 
 ## Public clients • 17 December 2026
 
-[Mainnet](https://pairsend.vercel.app/) · [Onyx](https://pairsend.vercel.app/onyx/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow)
+[Mainnet V2](https://pairsend.vercel.app/v2/) · [Mainnet V1](https://pairsend.vercel.app/) · [Onyx test deployment](https://pairsend.vercel.app/onyx/) · [V1 realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow)
 
 **This project is unaudited.** Use Onyx for experiments. Mainnet uses real GNOT. Anyone with both the recipient wallet and the ticket can collect. A refund needs a separate signed transaction after expiry. There is no administrator override.
 
-Run `npm ci --ignore-scripts` and `npm run build` with Node 24. The two clients share a UI and reject payment requests for another network. Older requests without a network are accepted only on Onyx. The app checks the wallet again before requesting a signature. Storage deposit caps are 0.28 GNOT for Lock and 0.005 GNOT for Claim or Refund. Check the separate fees and final amounts in the wallet. Estimates assume four seconds per block. The on-chain cutoff is binding.
+Run `npm ci --ignore-scripts` and `npm run build` with Node 24. The clients share a UI and reject payment requests for another network. Older requests without a network are accepted only on Onyx. The app checks the wallet again before requesting a signature. V1 and Onyx storage deposit caps are 0.28 GNOT for Lock and 0.005 GNOT for Claim or Refund. Check the separate fees and final amounts in the wallet. Estimates assume four seconds per block. The on-chain cutoff is binding.
 
-- `npm run preview` serves mainnet at the root and Onyx at `/onyx/`. Use Verify to check a receipt. Shared receipt links contain only the network and transfer ID.
+- `npm run preview` serves V2 at `/v2/`, V1 at the root and the separate test deployment at `/onyx/`. Both mainnet clients display a fixed network label. Use Verify to check a receipt. Shared receipt links contain the network and transfer ID, plus an explicit version for V2.
 - `node verify-mainnet.mjs` and `node verify-onyx.mjs` compare public source, deployer, settlement heights and bank events. Current balances and block heights can change.
 - `npm run test:release` runs Playwright and axe checks on both builds. Run `node test-release.mjs --production` to check the deployed files, receipts, network routing and layout.
 - `npm run test:mainnet` and `npm run test:onyx` use local signers through a simulated wallet provider followed by read-only checks on the named public network. See the Gno setup below.
@@ -43,7 +45,7 @@ Save the private ticket before closing the tab. If the broadcast outcome is unce
 
 [Public realm](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow) · [Paid receipt](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) · [Refunded receipt](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2)
 
-PairSend locks test GNOT against a named wallet and an independent Ed25519 ticket. An unrelated wallet lacks the second factor. After expiry the sender can recover an unclaimed payment. Both public transfers were signed with gnokey. The Adena provider was exercised through an API test double with a separate signed local chain. A real extension approval remains unverified.
+PairSend locks test GNOT against a named wallet and an independent Ed25519 ticket. An unrelated wallet lacks the second factor. After expiry the sender can recover an unclaimed payment. Both public transfers were signed with gnokey. The Adena provider was exercised through an API test double with a separate signed local chain. Onyx extension signing remains unverified. The mainnet V1 extension test used Lock and Refund on receipt 3.
 
 ### Start the Onyx web client
 

@@ -62,7 +62,19 @@ async function check(url){
   assert.equal(mod.toString(),manifest+stamp)
   assert.match(custody.toString().trim(),/^\(\d+ int64\)$/)
   assert.match(recent.toString().trim(),/^\(".*" string\)$/)
-  return {...result,readable:true,sourceSHA256:digest(code),manifestSHA256:digest(mod),custody:custody.toString().trim()}
+  const activationHash='2+0i/2YX6ChyqE+J/LiNW/+GfzjUr8eyWSUJ73NEUGo='
+  const [activation,entry]=await Promise.all([rpc('block',{height:'2349940'}),rpc('tx',{hash:activationHash})])
+  assert.equal(activation.block.header.chain_id,chain)
+  assert.equal(Number(activation.block.header.height),2349940)
+  assert.equal(Number(entry.height),2349940)
+  assert.equal(activation.block.data.txs[Number(entry.index)],entry.tx)
+  assert.equal(digest(Buffer.from(entry.tx,'base64'),'base64'),activationHash)
+  assert.equal(entry.tx_result.ResponseBase.Error,null)
+  const deposits=entry.tx_result.ResponseBase.Events.filter(e=>e['@type']==='/tm.StorageDepositEvent'&&e.pkg_path===realm)
+  assert.equal(deposits.length,1)
+  assert.equal(deposits[0].fee_delta,'2540500ugnot')
+  assert.equal(Number(deposits[0].bytes_delta),25405)
+  return {...result,activation:{height:2349940,hash:activationHash,time:activation.block.header.time,storage:deposits[0].fee_delta},readable:true,sourceSHA256:digest(code),manifestSHA256:digest(mod),custody:custody.toString().trim()}
 }
 const nodes=await Promise.all([rpcUrl,'https://rpc.onbloc.xyz'].map(check))
 const live=nodes.every(n=>n.readable)

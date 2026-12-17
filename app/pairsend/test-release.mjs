@@ -35,9 +35,13 @@ try{
   await page.waitForFunction(()=>document.getElementById('height').innerText.includes('#'))
   await page.evaluate(()=>document.fonts.ready)
   assert.ok(await page.evaluate(()=>document.fonts.check('16px Manrope')))
-  assert.ok((await page.innerText('summary')).includes(network))
+  assert.ok((await page.innerText('#net')).includes(network))
   assert.equal(await page.getAttribute('#realm','href'),explorer)
-  assert.equal(await page.getAttribute('#switch','href'),site==='mainnet'?'/onyx/':'/')
+  if(site==='mainnet'){
+    assert.equal(await page.locator('details#net,#switch,a[href*="/onyx/"]').count(),0)
+    assert.doesNotMatch(await page.innerText('body'),/Onyx|testnet/i)
+    assert.equal(await page.getAttribute('.v2Entry','href'),'/v2/')
+  }else assert.equal(await page.getAttribute('#switch','href'),'/')
   for(const width of [1440,1280,1024,820,768,390,375,320]){
     await page.setViewportSize({width,height:width===1280?768:930})
     for(const action of ['request','claim','send']){
@@ -62,11 +66,13 @@ try{
   await page.goto(link+'&network='+chain)
   await page.waitForFunction(()=>document.getElementById('amount').value==='1.234567')
   assert.equal(await page.inputValue('#to'),demoRecipient)
-  await page.click('summary')
-  await page.click('#switch')
+  if(site==='onyx'){
+    await page.click('summary')
+    await page.click('#switch')
+  }else await page.click('.v2Entry')
   await page.waitForFunction(()=>document.getElementById('height').innerText.includes('#'))
-  assert.equal(new URL(page.url()).pathname,site==='mainnet'?'/onyx/':'/')
-  assert.ok((await page.innerText('summary')).includes(site==='mainnet'?'Onyx testnet':'Gno Mainnet'))
+  assert.equal(new URL(page.url()).pathname,site==='mainnet'?'/v2/':'/')
+  assert.equal(await page.innerText('#net'),'Gno Mainnet')
   await page.close()
   console.log('PASS '+network+' two settlements, correct RPC and network routing, eight widths, three tabs, no extension fallback')
  }

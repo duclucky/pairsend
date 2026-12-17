@@ -1,0 +1,41 @@
+{
+  "checkedAt": "2026-12-17T14:56:31.555Z",
+  "chain": "gnoland-1",
+  "realm": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow",
+  "height": 2349018,
+  "hash": "NqRSv8n7WIcDYwKgF7xjnYbP71WY5BcwAhJBTpCGu08=",
+  "expectedCode": "88a491fa794d756966bf6c0ab3b8c8831cb7467e7ecb2047d236b269c05d7f89",
+  "live": true,
+  "nodes": [
+    {
+      "url": "https://rpc.gno.land",
+      "head": "2350033",
+      "status": "live",
+      "readable": true,
+      "activation": {
+        "height": 2349940,
+        "hash": "2+0i/2YX6ChyqE+J/LiNW/+GfzjUr8eyWSUJ73NEUGo=",
+        "time": "2026-12-17T14:50:20.077232394Z",
+        "storage": "2540500ugnot"
+      },
+      "sourceSHA256": "88a491fa794d756966bf6c0ab3b8c8831cb7467e7ecb2047d236b269c05d7f89",
+      "manifestSHA256": "0c6df572810fdb6584eac4d4f2a9e87d5e9edf75820b57450d8e40856feb85b3",
+      "custody": "(0 int64)"
+    },
+    {
+      "url": "https://rpc.onbloc.xyz",
+      "head": "2350033",
+      "status": "live",
+      "readable": true,
+      "activation": {
+        "height": 2349940,
+        "hash": "2+0i/2YX6ChyqE+J/LiNW/+GfzjUr8eyWSUJ73NEUGo=",
+        "time": "2026-12-17T14:50:20.077232394Z",
+        "storage": "2540500ugnot"
+      },
+      "sourceSHA256": "88a491fa794d756966bf6c0ab3b8c8831cb7467e7ecb2047d236b269c05d7f89",
+      "manifestSHA256": "0c6df572810fdb6584eac4d4f2a9e87d5e9edf75820b57450d8e40856feb85b3",
+      "custody": "(0 int64)"
+    }
+  ]
+}
