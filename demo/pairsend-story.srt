@@ -1,0 +1,71 @@
+1
+00:00:00,000 --> 00:00:05,720
+Ana wants to pay Bao. But the address she copied belongs to Minh.
+
+2
+00:00:05,760 --> 00:00:12,080
+The address is valid. PairSend lets Ana lock the payment until a deadline.
+
+3
+00:00:12,120 --> 00:00:17,560
+Ana sends the private ticket to Bao through a separate, trusted channel.
+
+4
+00:00:17,600 --> 00:00:24,480
+Bao has the ticket, but his wallet does not match. PairSend blocks the claim.
+
+5
+00:00:24,520 --> 00:00:31,080
+Minh controls the named wallet. Without the ticket, he cannot collect either.
+
+6
+00:00:31,120 --> 00:00:37,600
+Ana cannot cancel early. The realm uses block height to enforce the deadline.
+
+7
+00:00:37,640 --> 00:00:42,880
+After the cutoff, only Ana can reclaim the uncollected payment.
+
+8
+00:00:42,920 --> 00:00:50,280
+Ana signs the refund. All twenty-five tokens return to her wallet, before fees.
+
+9
+00:00:50,320 --> 00:00:55,360
+This time Bao creates a payment request with his own wallet address.
+
+10
+00:00:55,400 --> 00:01:00,960
+The link fills in the amount and address. Ana checks them with Bao.
+
+11
+00:01:01,000 --> 00:01:06,760
+Each payment gets a new key. Only the public half goes on chain.
+
+12
+00:01:06,800 --> 00:01:13,040
+Bao enters the ticket. His browser creates a proof bound to this transfer.
+
+13
+00:01:13,080 --> 00:01:19,440
+Bao signs with the correct wallet. The realm releases the funds exactly once.
+
+14
+00:01:19,480 --> 00:01:24,960
+Next time, Ana can reuse the recipient from a completed payment.
+
+15
+00:01:25,000 --> 00:01:31,360
+Now check the live app. These two mainnet payments used project wallets.
+
+16
+00:01:31,400 --> 00:01:35,960
+The recipient collected the first payment before the deadline.
+
+17
+00:01:36,000 --> 00:01:42,440
+The sender recovered the second payment after expiry. Both receipts are public.
+
+18
+00:01:42,480 --> 00:01:47,440
+Open PairSend to verify either outcome without connecting a wallet.

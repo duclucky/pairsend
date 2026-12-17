@@ -2,9 +2,11 @@
 
 Protect a GNOT payment when you know how to reach someone but might have copied the wrong wallet address.
 
-[Use PairSend](https://pairsend.vercel.app/) · [Try Onyx testnet](https://pairsend.vercel.app/onyx/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow) · [Watch the original 67-second demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4)
+[Use PairSend](https://pairsend.vercel.app/) · [Try Onyx testnet](https://pairsend.vercel.app/onyx/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow) · [Watch the narrated demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-story.mp4)
 
 ![PairSend payment form and public receipts](demo/pairsend.png)
+
+The 107-second [walkthrough](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-story.mp4) shows a mistaken address, a refund and a successful payment. It uses signed local Gno transactions with a simulated wallet, skips the expiry wait, then switches to real mainnet receipts at 01:25. [English captions](demo/pairsend-story.srt) and synthesized voiceover are included. The [original 67-second demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4) is also available.
 
 ## Verify a payment without a wallet
 
@@ -43,7 +45,7 @@ node verify-onyx.mjs
 npm run preview
 ```
 
-Open [the local preview](http://127.0.0.1:4318/). See [setup, recovery and tests](app/pairsend/README.md) for the pinned Gno toolchain and Playwright. Run `npm test`, `npm run test:settlements`, `npm run test:mainnet`, `npm run test:onyx` and `npm run test:release` with those prerequisites.
+Open [the local preview](http://127.0.0.1:4318/). See [setup, recovery and tests](app/pairsend/README.md) for the pinned Gno toolchain and Playwright. Run `node test-security.mjs`, `npm test`, `npm run test:settlements`, `npm run test:mainnet`, `npm run test:onyx` and `npm run test:release` with those prerequisites.
 
 For static hosting, copy a fresh build of `app/pairsend/dist/mainnet/` to the site root and `app/pairsend/dist/onyx/` to the site's `onyx/` directory. Add [vercel.json](deployment/vercel.json) at the root. Keep the local simulator and its disposable signing service on loopback.
 
