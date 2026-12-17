@@ -1,5 +1,21 @@
 # PairSend
 
+## Public clients • 17 December 2026
+
+[Mainnet](https://pairsend.vercel.app/) · [Onyx](https://pairsend.vercel.app/onyx/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow)
+
+**This project is unaudited.** Use Onyx for experiments. Mainnet uses real GNOT. Anyone with both the recipient wallet and the ticket can collect. A refund needs a separate signed transaction after expiry. There is no administrator override.
+
+Run `npm ci --ignore-scripts` and `npm run build` with Node 24. The two clients share a UI and reject payment requests for another network. Older requests without a network are accepted only on Onyx. The app checks the wallet again before requesting a signature. Storage deposit caps are 0.28 GNOT for Lock and 0.005 GNOT for Claim or Refund. Check the separate fees and final amounts in the wallet. Estimates assume four seconds per block. The on-chain cutoff is binding.
+
+- `npm run preview` serves mainnet at the root and Onyx at `/onyx/`. Use Verify to check a receipt. Shared receipt links contain only the network and transfer ID.
+- `node verify-mainnet.mjs` and `node verify-onyx.mjs` compare public source, deployer, settlement heights and bank events. Current balances and block heights can change.
+- `npm run test:release` runs Playwright and axe checks on both builds. Run `node test-release.mjs --production` to check the deployed files, receipts, network routing and layout.
+- `npm run test:mainnet` and `npm run test:onyx` use local signers through a simulated wallet provider followed by read-only checks on the named public network. See the Gno setup below.
+- `node brand.mjs` rebuilds the share image. `node record-public.mjs` records public receipts with Chromium and ffmpeg.
+
+Save the private ticket before closing the tab. If the broadcast outcome is uncertain, keep the tab open and use **Check on chain**. PairSend queries the public key or receipt without resending. To recover an unclaimed payment without the site, open the correct network's realm in gnoweb. The sender can sign Refund with the receipt ID and no attached coins at or after cutoff. Never enter a ticket in a public realm.
+
 ## Onyx pilot • 14 December 2026
 
 [Public realm](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow) · [Paid receipt](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) · [Refunded receipt](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2)
@@ -8,7 +24,7 @@ PairSend locks test GNOT against a named wallet and an independent Ed25519 ticke
 
 ### Start the Onyx web client
 
-Run in app/pairsend with Node 24. The live web client and test harness are separate applications. Only the nine files in dist/onyx belong on a static site.
+Run in app/pairsend with Node 24. The live web client and test harness are separate applications. A static host needs only the generated client assets.
 
 ```powershell
 npm ci --ignore-scripts
@@ -19,16 +35,16 @@ Open [the preview](http://127.0.0.1:4318/). No wallet is required to inspect the
 
 - **Send** validates the Gno address and decimal amount. Large first payments (10 test GNOT or more) and similar addresses in loaded contacts show heuristic warnings. Open Verified contacts to load older pages. A previous paid receipt fixes the recipient for repeat sends. Clearing a route creates a new pairing. No identity is inferred.
 - **Request** generates an unsigned, public prefill link and QR. A link at a local origin only works on a machine running that same origin. Verify the recipient independently. A request cannot submit a transfer.
-- **Receive** uses a text ticket. The sender can reveal a QR locally. Use a trusted scanner to read its text, never an online decoding site. Tickets are private. They are not persisted. If the acknowledgement is interrupted, keep the tab open and select Check on chain before resubmitting. Closing or reloading the tab without saving the ticket means waiting for a refund.
+- **Receive** uses a text ticket. The recipient input is masked until Show is selected. The sender can reveal a QR locally. Use a trusted scanner to read its text, never an online decoding site. Tickets are private. They are not persisted. If the acknowledgement is interrupted, keep the tab open and select Check on chain before resubmitting. Closing or reloading the tab without saving the ticket means waiting for a refund.
 - **Refund center** loads the sender’s unclaimed payments. Deadlines are block heights. Select a transfer after cutoff and approve Refund. A submitted transaction is required.
 - **Independent recovery** is available by calling Refund with the original payment number on the [realm](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow) using the original sender. Confirm the package, chain, receipt and current block first. Attach no coins. Never enter a private ticket into a public realm input.
-- The **verified contacts** list is derived from paid on-chain receipts. The realm stores an append-only index by wallet. Each history page contains at most twelve entries. History, amounts and both addresses are public.
+- The **verified contacts** list is derived from paid on-chain receipts. The realm stores an append-only index by wallet. Each history page contains at most twelve entries. Direction filters apply to the loaded pages. CSV downloads load all wallet pages and contain public fields, cutoff heights and Gno links. No signing material is exported. History, amounts and both addresses are public.
 
 ### Verification
 
 Run `npm run build:onyx` then `node verify-onyx.mjs` to compare source, package metadata, seven public transaction results, bank events, both receipts and current custody. This only reads public data. The local module path is separate from the deployed module. The published realm uses `gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow`. The escrow.gno source is identical.
 
-Run `npm run test:onyx` for the browser suite and the read-only public smoke test. The browser test needs the same local Gno and Playwright prerequisites as the sandbox. Run `npm run test:settlements` for history, conservation and opposing settlement order tests. The test changes the browser network constants in an isolated session and forwards wallet requests to disposable local signers. No signer is included in dist/onyx. External wallet interaction uses [Adena's DoContract API](https://docs.adena.app/integrations/transactions/sign-and-send-a-transaction). Review test results before any use outside the pilot. There is no security audit or mainnet deployment.
+Run `npm run test:onyx` for the browser suite and the read-only public smoke test. The browser test needs the same local Gno and Playwright prerequisites as the sandbox. Run `npm run test:settlements` for history, conservation and opposing settlement order tests. The test changes the browser network constants in an isolated session and forwards wallet requests to disposable local signers. No signer is included in dist/onyx. External wallet interaction uses [Adena's DoContract API](https://docs.adena.app/integrations/transactions/sign-and-send-a-transaction). Review test results before any use outside the pilot. The public clients have not undergone an independent security audit.
 
 ## Separate local simulator
 

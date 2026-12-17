@@ -1,30 +1,49 @@
-import {valid,units,display,height,receipt,accountPage,balance,account,submit,reconcile,custody,scope,explorer,demoPayer,demoRecipient} from './network.mjs'
+import {valid,units,display,height,receipt,accountPage,balance,account,submit,reconcile,custody,scope,explorer,network,recent,depositLimit} from './network.mjs'
 import {createTicket,prove,unpack} from './ticket.mjs'
 import qr from './qr.mjs'
 
 const $=id=>document.getElementById(id)
 const modal=$('dialog'), detail=$('detail')
 const short=a=>a.slice(0,7)+'…'+a.slice(-5)
+const main=document.body.classList.contains('mainnet')
+const networkId=main?'gnoland-1':'onyx-1'
+if(network!==(main?'Gno Mainnet':'Onyx testnet')){
+  $('warning').hidden=false
+  $('warning').textContent='Network configuration mismatch. Reload the site before continuing.'
+  document.querySelector('.grid').inert=true
+  $('connect').disabled=true
+  throw Error('Network configuration mismatch')
+}
+const currency=main?'GNOT':'test GNOT'
 const price=x=>display(x)+' GNOT'
 const safe=async work=>{
   if(busy)return
   busy=true
   document.body.setAttribute('aria-busy','true')
-  for(const el of document.querySelectorAll('button,input,textarea,select'))el.disabled=true
+  const controls=[...document.querySelectorAll('button:enabled,input:enabled,textarea:enabled,select:enabled')]
+  for(const el of controls)el.disabled=true
   $('error').hidden=$('modalError').hidden=true
   try{await work()}catch(e){
     const msg=$(modal.open?'modalError':'error')
     msg.hidden=false
     msg.textContent=e.message||'Action unavailable. Please recheck your wallet.'
+    if(!window.adena && msg.textContent.includes('Adena')){
+      const link=node(msg,'a','Get Adena ↗')
+      link.href='https://adena.app/';link.target='_blank';link.rel='noreferrer'
+    }
+    if(!modal.open && /RPC|network unavailable|Failed to fetch|timeout|cannot read the .*realm/i.test(msg.textContent))offline()
+    msg.scrollIntoView({block:'nearest'})
   }finally{
     busy=false
-    for(const el of document.querySelectorAll('button,input,textarea,select'))el.disabled=false
+    for(const el of controls)el.disabled=false
     document.body.removeAttribute('aria-busy')
   }
 }
-let user='',block=0,rows=[],cursor=0,busy=false,secret='',selected=null,toastTimer
+let user='',block=0,rows=[],cursor=0,busy=false,secret='',pending=false,selected=null,toastTimer
 function note(text){
   clearTimeout(toastTimer)
+  const parent=modal.open?modal:document.body
+  parent.append($('toast'))
   $('toast').textContent=text
   $('toast').hidden=false
   toastTimer=setTimeout(()=>$('toast').hidden=true,3600)
@@ -55,73 +74,154 @@ function start(title){
   modal.scrollTop=0
 }
 function dismiss(){
-  secret=''
+  secret='';pending=false
+  $('toast').hidden=true
   modal.close()
   detail.replaceChildren()
+  if(new URLSearchParams(location.hash.slice(1)).has('receipt'))history.replaceState(null,'',location.pathname)
 }
 function close(){
-  if(!busy&&(!secret||confirm('Discard the only displayed ticket? You can reclaim unclaimed funds only after expiry.')))dismiss()
+  if(busy)return
+  if(secret&&!confirm('Close and lose this ticket? Save a copy first. You can reclaim uncollected funds only after expiry.'))return
+  if(pending&&!confirm('Leave this transfer check? A payment may have gone through. Check your history before trying again.'))return
+  dismiss()
 }
+addEventListener('beforeunload',e=>{if(secret||pending){e.preventDefault();e.returnValue=true}})
 modal.oncancel=e=>{e.preventDefault();close()}
 $('closeModal').onclick=close
+function hideTicket(){
+  $('ticket').type='password'
+  $('visibility').textContent='Show'
+  $('visibility').setAttribute('aria-pressed','false')
+}
+$('visibility').onclick=()=>{
+  if($('ticket').type==='text')return hideTicket()
+  $('ticket').type='text'
+  $('visibility').textContent='Hide'
+  $('visibility').setAttribute('aria-pressed','true')
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideTicket()})
 function tab(id){
+  hideTicket()
   for(const b of document.querySelectorAll('[data-tab]')){
     $(b.dataset.tab).hidden=b.dataset.tab!==id
     b.setAttribute('aria-pressed',b.dataset.tab===id)
   }
   $('ticket').value=''
   $('error').hidden=true
+  $('requestNotice').hidden=true
 }
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab)
+let stale=false
+function changed(){
+  if(!user)return
+  stale=true
+  $('walletWarning').hidden=false
+  if(modal.open&&!secret&&!pending){
+    $('modalError').textContent='Wallet changed. Close this view and reconnect to review the new account.'
+    $('modalError').hidden=false
+  }
+}
+let boundWallet
+function bindChanges(){
+  if(!window.adena?.On||boundWallet===window.adena)return
+  boundWallet=window.adena
+  for(const event of ['changedAccount','changedNetwork'])boundWallet.On(event,changed)
+}
 function resetWallet(){
+  hideTicket()
+  filter='all'
+  $('activity').hidden=true
+  stale=false
+  $('walletWarning').hidden=true
   user='';rows=[];selected=null;cursor=0
-  $('connect').textContent='Connect Adena'
+  $('connect').classList.remove('connected')
+  $('connect').title='Connect an Adena wallet'
+  $('connect').textContent='Connect wallet'
+  $('requestNotice').hidden=true
   $('ticket').value=$('amount').value=$('to').value=''
   $('balance').textContent='—'
-  $('address').textContent='View public realm ↗'
-  $('owner').textContent='Total in escrow · all wallets'
+  $('address').textContent='View realm ↗'
+  $('owner').textContent='Total in escrow'
   $('items').replaceChildren()
+  $('items').setAttribute('aria-busy','true')
   $('risk').textContent=''
 }
 const phase=p=>p.status==='paid'?'Collected':p.status==='refunded'?'Refunded':block>=p.cutoff?'Refundable':'Locked'
+let filter='all'
+for(const option of document.querySelectorAll('[data-show]'))option.onclick=()=>{
+  filter=option.dataset.show
+  list()
+}
 function list(){
+  $('activity').hidden=!user
+  for(const option of document.querySelectorAll('[data-show]'))option.setAttribute('aria-pressed',String(option.dataset.show===filter))
+  const shown=rows.filter(p=>!user||filter==='all'||(filter==='sent'&&p.from===user)||(filter==='received'&&p.to===user)||(filter==='pending'&&p.status==='locked'))
   $('items').replaceChildren()
   $('feed').textContent=user?'My transfers':'Live receipts'
-  $('origin').textContent=user?'Read directly from your Onyx history.':'Public test payments between two project wallets.'
+  $('origin').textContent=user?'Your activity on '+network:'Latest public transfers on '+network
   $('more').hidden=!cursor
-  if(!rows.length)node($('items'),'p','No transfers found.','empty')
-  for(const p of rows){
+  if(!shown.length)node($('items'),'p',cursor?'No matches here. Load earlier transfers to keep looking.':filter==='all'?'No transfers yet.':'No matching transfers.','empty')
+  for(const p of shown){
     const out=p.from===user
     const item=button('',()=>inspect(p.id),'item',$('items'))
+    const cls=p.status==='locked'?'open':p.status
+    const symbol=p.status==='refunded'?'#refunds':p.status==='locked'?'.window':out?'[data-tab="send"]':'[data-tab="claim"]'
+    node(item,'span','','badge '+cls).append(document.querySelector(symbol+' .ico').cloneNode(true))
     const text=node(item,'span',user?((out?'To ':'From ')+short(out?p.to:p.from)):'Transfer #'+p.id)
-    node(text,'small',user?'#'+p.id:'Onyx · '+short(p.from))
+    node(text,'small',user?'#'+p.id:'From '+short(p.from))
     const v=node(item,'span',price(p.amount))
-    node(v,'small',phase(p),p.status==='locked'?'open':p.status)
+    node(v,'small',phase(p),cls)
   }
-  $('summary').textContent=user?rows.filter(p=>p.from===user&&phase(p)==='Refundable').length+' refundable here':'Read-only access'
+  const count=rows.filter(p=>p.from===user&&phase(p)==='Refundable').length
+  $('summary').textContent=user?count+(cursor?'+':'')+' refundable':'All wallets'
 }
-async function refresh(){
-  const [h,total,page]=await Promise.all([height(),user?balance(user):custody(),accountPage(user||demoPayer)])
+function updateHeight(h){
   block=h
-  $('height').textContent='Onyx · Block #'+block
-  rows=user?page.items:page.items.filter(p=>p.from===demoPayer&&p.to===demoRecipient&&p.id<=2)
+  $('height').textContent='Block #'+h.toLocaleString('en-US')
+}
+let latest=0
+async function refresh(){
+  const id=++latest
+  const who=user
+  const [h,total,page]=await Promise.all([height(),who?balance(who):custody(),who?accountPage(who):recent()])
+  if(id!==latest||who!==user)return
+  updateHeight(h)
+  rows=user?page.items:page.slice(0,6)
   cursor=user?page.next:0
-  $('owner').textContent=user?'Wallet balance':'Total in escrow · all wallets'
+  $('owner').textContent=user?'Wallet balance':'Total in escrow'
   $('balance').textContent=display(total)
-  $('address').textContent=user?short(user)+' · Copy':'View public realm ↗'
-  $('connect').textContent=user?'Disconnect':'Connect Adena'
+  $('balance').classList.toggle('compact',$('balance').textContent.length>9)
+  $('address').textContent=user?short(user)+' · Copy':'View realm ↗'
+  $('connect').title=user?'Disconnect this view from '+short(user):'Connect an Adena wallet'
+  $('connect').classList.toggle('connected',Boolean(user))
+  $('connect').textContent=user?'Disconnect':'Connect wallet'
   $('warning').hidden=true
+  $('items').removeAttribute('aria-busy')
+  $('height').parentNode.classList.add('online')
   list();risk()
 }
 async function checked(){
-  if(!user)throw Error('Connect your Onyx wallet with Adena first.')
+  if(stale)throw Error('Wallet changed. Disconnect and reconnect before continuing.')
+  if(!user)await connect()
   if(await account(window.adena)!==user)throw Error('Selected wallet changed. Disconnect, then reconnect.')
   return user
 }
+async function connect(){
+  bindChanges()
+  const address=await account(window.adena,true)
+  user=address
+  try{await refresh()}catch(e){
+    user=''
+    offline()
+    throw e
+  }
+}
 $('connect').onclick=()=>safe(async()=>{
-  if(user)resetWallet()
-  else user=await account(window.adena,true)
-  $('connect').textContent=user?'Disconnect':'Connect Adena'
+  if(!user)return connect()
+  resetWallet()
+  $('requestNotice').hidden=true
+  history.replaceState(null,'',location.pathname)
   await refresh()
 })
 $('reload').onclick=()=>safe(refresh)
@@ -134,8 +234,7 @@ $('realm').href=explorer
 $('address').onclick=()=>user?safe(()=>copy(user)):window.open(explorer,'_blank','noopener,noreferrer')
 async function copy(text){
   await navigator.clipboard.writeText(text)
-  if(secret===text)secret=''
-  note('Copied')
+  note(secret===text?'Ticket copied. Keep it private.':'Copied')
 }
 function contacts(){
   const map=new Map()
@@ -178,6 +277,22 @@ async function allHistory(){
   }while(next)
   rows=all;cursor=0;block=await height();list()
 }
+$('export').onclick=()=>safe(async()=>{
+  await allHistory()
+  if(!rows.length)throw Error('No transfers to export yet.')
+  if(stale)throw Error('Reconnect your wallet to export.')
+  const lines=['network,id,from,to,amount_gnot,claim_before_block,status,paired_via,receipt_url']
+  for(const p of rows){
+    lines.push([networkId,p.id,p.from,p.to,display(p.amount),p.cutoff,phase(p),p.via||'',explorer+':'+p.id].join(','))
+  }
+  const file=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=file
+  a.download='pairsend-'+networkId+'-'+user.slice(-6)+'-block-'+block+'.csv'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(file),30000)
+  note('Exported '+rows.length+' transfers')
+})
 $('contacts').onclick=()=>safe(async()=>{
   await allHistory()
   start('Verified contacts')
@@ -194,19 +309,33 @@ $('refunds').onclick=()=>safe(async()=>{
   for(const p of pending)button('#'+p.id+' · '+price(p.amount)+' · '+phase(p),()=>inspect(p.id),'secondary')
   if(!pending.length)node(detail,'p','No unclaimed outgoing payments.')
 })
-function facts(p){
-  row('From',p.from,true);row('To',p.to,true);row('Amount',price(p.amount))
-  if(p.cutoff)row('Claim before','Block #'+p.cutoff)
+function facts(p,amount=true){
+  row('Network',network)
+  row('From',p.from,true);row('To',p.to,true)
+  if(amount)row('Amount',price(p.amount))
+  if(p.cutoff)row(p.status==='locked'?'Claim before':'Cutoff','Block #'+p.cutoff)
   if(p.via)row('Paired via','#'+p.via)
+}
+function costs(func){
+  row('Storage limit',price(depositLimit(func)))
+  node(detail,'p','Review the fee and storage deposit in Adena. The deposit is separate from the payment amount.')
 }
 function showReceipt(p){
   start('Transfer #'+p.id)
-  row('Status',phase(p))
-  facts(p)
+  const state=node(detail,'div','','outcome '+(p.status==='locked'?'open':p.status))
+  const glyph=p.status==='refunded'?'#refunds':p.status==='locked'?'.window':'[data-tab="claim"]'
+  state.append(document.querySelector(glyph+' .ico').cloneNode(true))
+  node(state,'strong',phase(p))
+  node(state,'span',price(p.amount))
+  facts(p,false)
   const link=node(detail,'a','Check independently on Gno ↗','link')
   link.href=explorer+':'+p.id;link.target='_blank';link.rel='noreferrer'
+  const publicUrl=new URL(location.pathname,location.origin)
+  publicUrl.hash='receipt='+p.id+'&network='+networkId
+  button('Copy public receipt link',()=>copy(publicUrl.href),'secondary receipt-link')
+  if(!user&&p.status==='locked')button('Connect to manage',async()=>{await connect();await inspect(p.id)})
   if(phase(p)==='Refundable'&&p.from===user){
-    node(detail,'p','The claim window has closed. Review the network fee in Adena.')
+    costs('Refund')
     button('Refund '+price(p.amount),()=>send({func:'Refund',id:p.id}))
   }else if(phase(p)==='Locked'){
     row('Remaining',p.cutoff-block+' blocks')
@@ -215,8 +344,8 @@ function showReceipt(p){
   }else if(p.status==='paid'&&p.from===user)button('Send again',()=>choose(p))
 }
 async function inspect(id){
-  block=await height()
-  const p=await receipt(id)
+  const [h,p]=await Promise.all([height(),receipt(id)])
+  updateHeight(h)
   showReceipt(p)
 }
 function draw(text){
@@ -232,6 +361,9 @@ function draw(text){
   for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(matrix.isDark(i,j))ctx.fillRect((j+4)*size,(i+4)*size,size,size)
 }
 function issued(p,key){
+  $('amount').value=''
+  $('requestNotice').hidden=true
+  history.replaceState(null,'',location.pathname)
   const text='ps1.'+p.id+'.'+key.secret
   secret=text
   start('Transfer #'+p.id+' locked')
@@ -242,6 +374,7 @@ function issued(p,key){
     node(detail,'div',text,'code')
     draw(text);reveal.remove()
   },'secondary')
+  button('I saved the ticket',()=>{dismiss();note('Ticket cleared from this view.')},'link')
 }
 async function after(){
   try{await refresh()}catch{note('Refresh activity to update balances.')}
@@ -250,17 +383,27 @@ async function send(action,key){
   const a=await checked()
   const b=detail.querySelector('.primary')
   if(b)b.textContent='Awaiting wallet and chain…'
+  pending=true
   try{
     const p=await submit(window.adena,a,action)
-    if(key){issued(p,key);$('amount').value=''}
+    pending=false
+    if(key)issued(p,key)
     else showReceipt(p)
   }catch(e){
+    if(/declined/i.test(e.message)){
+      pending=false
+      start('Signature declined')
+      node(detail,'p','You declined the wallet request. No payment was submitted by PairSend.')
+      button('Back to payments',dismiss,'secondary')
+      return
+    }
     start('Check payment status')
     node(detail,'p',e.message)
-    node(detail,'p','If you signed, check Onyx before creating another transfer. Keep this tab open while waiting.')
+    node(detail,'p','If you signed, check '+network+' before creating another transfer. Keep this tab open while waiting.')
     button('Check on chain',async()=>{
       const p=await reconcile(a,action)
       if(!p)throw Error('No matching settlement confirmed yet.')
+      pending=false
       if(key&&p.status==='locked')issued(p,key)
       else showReceipt(p)
       await after()
@@ -273,81 +416,133 @@ function form(id,work){
   $(id).onsubmit=e=>{e.preventDefault();safe(work)}
 }
 form('send',async()=>{
-  const a=await checked()
   const to=$('to').value.trim(),amount=units($('amount').value.trim()),blocks=Number($('blocks').value)
-  if(!valid(to)||a===to)throw Error('Enter a valid Gno recipient other than yourself.')
+  if(!valid(to))throw Error('Check the full Gno address and its checksum.')
+  const a=await checked()
+  if(a===to)throw Error('Enter a valid Gno recipient other than yourself.')
   if(selected&&selected.to!==to)throw Error('A paired destination cannot be changed. Clear it in Verified contacts.')
-  if(BigInt(await balance(a))<=BigInt(amount))throw Error('Insufficient test GNOT for the transfer and fees.')
+  if(BigInt(await balance(a))<=BigInt(amount))throw Error('Insufficient '+currency+' for the transfer and fees.')
   const via=selected?.id||contacts().get(to)?.id||0
   start('Check recipient')
   facts({from:a,to,amount,via})
   row('Claim window',blocks+' blocks')
+  costs('Lock')
   node(detail,'p',risk())
-  node(detail,'p','Adena displays network charges. No early cancellation. A private ticket will be generated on this device.')
+  node(detail,'p',(main?'Real GNOT will be locked on mainnet. ':'Test tokens only. ')+'Use a self-custody wallet. No early cancellation. Refunds require a separate transaction.')
   button('Lock '+price(amount),async()=>{
     const key=await createTicket()
     await send({func:'Lock',to,amount,blocks,via,key:key.ticket},key)
   })
 })
 form('claim',async()=>{
-  const a=await checked()
   const {id,secret:material}=unpack($('ticket').value)
+  const a=await checked()
   const [p,h]=await Promise.all([receipt(id),height()])
   const proof=await prove({...scope,height:h},p,a,material)
   $('ticket').value=''
+  hideTicket()
   start('Ticket verified')
   facts(p)
+  costs('Claim')
   button('Collect '+price(p.amount),()=>send({func:'Claim',id,proof}))
 })
 form('request',async()=>{
-  const a=await checked()
   const amount=units($('ask').value.trim())
+  const a=await checked()
   const url=new URL(location.pathname,location.origin)
-  url.hash='request='+a+'&ugnot='+amount
+  url.hash='request='+a+'&ugnot='+amount+'&network='+networkId
   start('Request '+price(amount))
   row('Recipient',a,true)
   draw(url.href)
-  node(detail,'p','The link pre-fills a payment. It does not sign anything. A localhost link works only on this machine.')
+  node(detail,'p','The link pre-fills a payment on '+network+'. Confirm the wallet address separately.')
   button('Copy request link',()=>copy(url.href))
 })
 form('search',()=>inspect($('number').value))
 $('help').onclick=()=>safe(()=>{
   start('How it works')
-  node(detail,'p','Use two self-custody wallets on Onyx. Both need test GNOT for fees. Connect Adena, enter the recipient address, and check the exact amount and network in the wallet.')
+  node(detail,'p','Use two self-custody wallets on '+network+'. Both need '+currency+' for fees. Connect Adena, enter the recipient address, and check the exact amount and network in the wallet.')
   node(detail,'p','Share the ticket over a separate trusted channel. A person who controls both the named wallet and the ticket can collect. A transfer made outside PairSend cannot be recovered here.')
   node(detail,'p','If this site goes offline, open the realm on gnoweb, look up the number and sign Refund with that number from the original wallet at or after cutoff. Never enter the ticket in gnoweb.')
+  if(main)node(detail,'p','This app is unaudited. To try the flow using test tokens, select Onyx testnet in the network menu.')
+  button('View a collected payment',()=>inspect(1),'secondary')
+  button('View a refunded payment',()=>inspect(2),'secondary')
   const link=node(detail,'a','Open the realm ↗','link')
   link.href=explorer;link.rel='noreferrer';link.target='_blank'
 })
-$('curves').replaceChildren(...Array.from({length:34},(_,i)=>{
-  const el=document.createElementNS('http://www.w3.org/2000/svg','ellipse')
-  for(const [k,v] of Object.entries({cx:i*1.8,cy:i*.5,rx:58+i*1.3,ry:145-i*2.5,transform:'rotate('+(i*2)+')'}))el.setAttribute(k,v)
+$('curves').replaceChildren(...Array.from({length:53},(_,i)=>{
+  const el=document.createElementNS('http://www.w3.org/2000/svg','path')
+  el.setAttribute('d',`M 40 ${160+i*2} C 170 ${190-i*1.8} 210 ${190+i*2} ${284+i*2} ${88+i*2} S ${393+i*1.5} ${-64+i*3} 527 ${49+i*2.1}`)
+  el.setAttribute('opacity',.38+Math.sin(i/12)*.25)
   return el
 }))
+$('net').addEventListener('keydown',e=>{if(e.key==='Escape')$('net').open=false})
+document.addEventListener('click',e=>{if(!$('net').contains(e.target))$('net').open=false})
+$('paste').onclick=()=>safe(async()=>{
+  let a
+  try{a=(await navigator.clipboard.readText()).trim()}catch{throw Error('Paste the recipient address directly in the address field.')}
+  if(!valid(a))throw Error('The clipboard does not contain a valid Gno address.')
+  $('to').value=a
+  risk()
+})
+function duration(){
+  const mins=Math.round(Number($('blocks').value)*4/60)
+  $('duration').textContent='≈ '+(mins>=60?mins/60+' hr':mins+' min')
+}
+$('blocks').onchange=duration
+duration()
 function requestLink(){
   const params=new URLSearchParams(location.hash.slice(1))
+  if(params.has('receipt')){
+    if(params.get('network')!==networkId || !/^[1-9]\d{0,8}$/.test(params.get('receipt'))){
+      $('error').hidden=false
+      $('error').textContent='This receipt link is incomplete or belongs to another network.'
+      return
+    }
+    return inspect(params.get('receipt'))
+  }
   if(params.has('request')){
     const a=params.get('request'),v=params.get('ugnot')
+    const target=params.get('network')??'onyx-1'
+    if(target!==networkId){
+      selected=null;tab('send');$('amount').value=$('to').value='';risk()
+      $('error').hidden=false
+      $('error').textContent='This request is for another network. Open it on the original network and check the recipient.'
+      return
+    }
     if(valid(a)&&/^[1-9]\d{0,9}$/.test(v)&&Number(v)<=1e9){
       selected=null;tab('send');$('to').value=a;$('amount').value=display(v)
-      risk();note('Unverified payment request. Confirm the full address separately.')
-    }else note('Invalid payment request.')
+      risk();$('requestNotice').hidden=false
+    }else{
+      selected=null;tab('send');$('amount').value=$('to').value='';risk()
+      $('error').hidden=false
+      $('error').textContent='Invalid payment request. Ask the recipient for a new link.'
+    }
   }
 }
-requestLink()
-addEventListener('hashchange',()=>{if(!busy&&!modal.open)requestLink()})
+addEventListener('hashchange',()=>{if(!busy&&!modal.open)safe(requestLink)})
 function offline(){
+  $('items').removeAttribute('aria-busy')
+  if(!$('items').childElementCount)node($('items'),'p','Receipts unavailable. Use Refresh to retry.','empty')
+  $('height').parentNode.classList.remove('online')
+  $('height').textContent='Refresh needed'
   $('warning').hidden=false
-  $('warning').textContent='Cannot refresh Onyx. Displayed receipts may be stale. Check the connection and refresh.'
+  $('warning').textContent='Cannot refresh '+network+'. Displayed receipts may be stale. Check the connection and refresh.'
 }
-try{await refresh()}catch{offline()}
+// Initial reads must not block typing, guide access or tab navigation.
+refresh().catch(()=>{if(latest===1)offline()})
+if(location.hash)await safe(requestLink)
+let polls=0
 setInterval(async()=>{
   if(document.hidden||busy||modal.open)return
   try{
     const h=await height()
     if(!busy&&!modal.open){
-      block=h;$('height').textContent='Onyx · Block #'+block
-      list()
+      if(!$('warning').hidden||++polls%5===0&&!user)await refresh()
+      else{
+        const changed=rows.some(p=>p.status==='locked'&&block<p.cutoff&&h>=p.cutoff)
+        updateHeight(h)
+        if(changed)list()
+      }
     }
   }catch{offline()}
 },7000)

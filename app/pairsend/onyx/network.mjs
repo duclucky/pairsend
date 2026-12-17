@@ -3,6 +3,7 @@ export const chain='onyx-1'
 export const realm='gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow'
 export const rpcUrl='https://rpc.onyx.testnets.gno.land'
 export const explorer='https://onyx.testnets.gno.land'+realm.slice(8)
+export const network='Onyx testnet'
 export const scope={realm,chain}
 export const demoPayer='g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg'
 export const demoRecipient='g1ed80r3f5cghmv96v24rfrprcdchpf78cptyzlq'
@@ -71,6 +72,7 @@ export async function balance(a){
   if(!valid(a))throw Error('Invalid address.')
   return read('Balance("'+a+'")')
 }
+export const recent=async()=> (await read('Recent()')).split(';').filter(Boolean).map(parse)
 export const custody=()=>read('Custody()')
 export async function account(provider,connect=false){
   if(!provider?.AddEstablish)throw Error('Install or unlock Adena in this browser, then select Onyx.')
@@ -98,6 +100,7 @@ export async function reconcile(a,action){
   if((claim?p.to:p.from)!==a)throw Error('Signer mismatch.')
   return p.status===(claim?'paid':'refunded')?p:null
 }
+export const depositLimit=func=>func==='Lock'?280000:5000
 export async function submit(provider,a,action){
   const h=await height()
   const {func}=action
@@ -120,7 +123,7 @@ export async function submit(provider,a,action){
     }else if(func!=='Refund'||p.from!==a||h<p.cutoff)throw Error('Refund unavailable.')
   }
   if(await account(provider)!==a)throw Error('Wallet changed. Reconnect to review the transfer again.')
-  const result=await provider.DoContract({messages:[{type:'/vm.m_call',value:{caller:a,send,pkg_path:realm,func,args}}],
+  const result=await provider.DoContract({messages:[{type:'/vm.m_call',value:{caller:a,send,max_deposit:depositLimit(func)+'ugnot',pkg_path:realm,func,args}}],
     memo:'PairSend '+func,networkInfo:{chainId:chain,rpcUrl}})
   if(['TRANSACTION_REJECTED','SIGN_REJECTED','USER_REJECTED'].includes(result.type))throw Error('Signature declined.')
   if(result.status!=='success')throw Error('Adena could not confirm. Check the receipt before trying again.')

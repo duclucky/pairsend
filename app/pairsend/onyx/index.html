@@ -4,54 +4,80 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://rpc.onyx.testnets.gno.land; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Send, collect and verify protected GNOT payments on Onyx testnet. Each payment needs the recipient wallet and a private claim ticket.">
+<meta name="theme-color" content="#064c3b">
+<meta property="og:title" content="PairSend · Onyx testnet">
+<meta property="og:description" content="Protect GNOT with a wallet and a one-time ticket. Reclaim uncollected funds after expiry.">
+<meta property="og:image" content="https://pairsend.vercel.app/share.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PairSend. One payment. Two keys to collect.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <title>PairSend · Onyx testnet</title>
-<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./onyx.css">
+<link rel="preconnect" href="https://rpc.onyx.testnets.gno.land" crossorigin>
+<link rel="modulepreload" href="./network.mjs"><link rel="modulepreload" href="./base.mjs">
+<link rel="modulepreload" href="./ticket.mjs"><link rel="modulepreload" href="./qr.mjs">
+<link rel="icon" href="./mark.svg">
+<link rel="preload" href="./manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./onyx.css">
 <script type="module" src="./client.mjs"></script>
 </head>
-<body>
+<body class="testnet">
 <header><div class="wrap line">
-<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8v12c0 9-9 15-16 18C13 35 4 29 4 20V8z" fill="#125740" stroke="none"/><path d="M10 20h18m-7-7 7 7-7 7" stroke="#cefa91" stroke-width="3.5"/><path d="M12 13l7 7-7 7" stroke="#fff" stroke-width="3.5"/></svg>PairSend</div>
-<div class="tools"><span class="network"><i></i>Onyx testnet</span><button id="help" class="link">Guide</button><button id="connect">Connect Adena</button></div></div></header>
-<main class="wrap">
-<div class="line title"><div><h1>Protected payments</h1><p>The recipient needs their wallet and a separate ticket.</p></div><span id="height">Checking Onyx…</span></div>
+<div class="brand"><img width="35" height="37" src="./mark.svg" alt="">PairSend</div>
+<nav><a href="#workspace"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg> Transfers</a><button id="help"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 2.83Q12 12 12 14M12 17h.01"/></svg> How it works</button></nav>
+<div class="tools">
+<details id="net"><summary><i></i>Onyx testnet <svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div><small>Switch network</small><a href="/" id="switch">Gno Mainnet <svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></details>
+<button id="connect" title="Connect an Adena wallet">Connect wallet</button>
+</div></div></header>
+<main class="wrap" id="workspace">
+<div class="title line"><div><h1>Protected payments</h1><p>Send GNOT with a private ticket. Reclaim uncollected funds after expiry.</p></div>
+<span class="status"><i></i><span id="height">Checking network…</span></span></div>
+<div id="walletWarning" class="error" hidden role="alert">Adena changed account or network. Disconnect and reconnect before continuing.</div>
 <div id="warning" role="alert" hidden></div>
 <div class="grid">
-<section class="card form">
-<nav><button data-tab="send" aria-pressed="true">↗ Send</button><button data-tab="claim">↙ Receive</button><button data-tab="request">Request</button></nav>
+<section class="card form" aria-label="Payment">
+<div class="tabs"><button data-tab="send" aria-pressed="true"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></svg> Send</button><button data-tab="claim" aria-pressed="false"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M19 5 5 19M5 5v14h14"/></svg> Receive</button><button data-tab="request" aria-pressed="false"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4m-7 4h3m4 0h.01M21 14h.01"/></svg> Request</button></div>
 <form id="send">
-<label for="amount">Amount</label><div class="amount"><input id="amount" placeholder="0.00" autocomplete="off" inputmode="decimal" maxlength="13" required><span class="coin">G</span>GNOT</div>
-<div class="label line"><label for="to">Recipient address</label><button class="link" type="button" id="contacts">Verified contacts</button></div>
-<input id="to" class="field mono" placeholder="g1…   Self-custody wallet" autocomplete="off" spellcheck="false" required maxlength="80">
+<p id="requestNotice" role="status" hidden>Payment request · Confirm the amount and full address with the recipient before signing.</p>
+<label for="amount">Amount</label><div class="field amount"><input id="amount" placeholder="0.00" autocomplete="off" inputmode="decimal" maxlength="11" required><span class="coin"><b>G</b> GNOT</span></div>
+<div class="line"><label for="to">Recipient address</label><button class="link" type="button" id="contacts"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5zM3 7h4m-4 5h4m-4 5h4M15 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0M10 16a3 3 0 0 1 6 0"/></svg> Verified contacts</button></div>
+<div class="field"><input id="to" placeholder="Enter a Gno address (g1…)" autocomplete="off" spellcheck="false" required maxlength="80"><button id="paste" class="link" type="button">Paste</button></div>
 <p id="risk" role="status"></p>
-<label for="blocks">Claim window</label><div class="window"><select id="blocks"><option value="60">60 blocks</option><option value="300" selected>300 blocks</option><option value="900">900 blocks</option><option value="3600">3,600 blocks</option></select></div>
-<div class="notice"><div><b>Keep the ticket separate</b><p>Check the full wallet address. Share the ticket privately through a channel you already trust. Never use an exchange address.</p></div></div>
-<button class="primary">Review transfer →</button>
+<div class="line"><label for="blocks">Claim window</label><span id="duration" title="Estimate assumes four seconds per block. The block height determines expiry."></span></div>
+<div class="field window"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2"/></svg><select id="blocks"><option value="60">60 blocks</option><option value="300" selected>300 blocks</option><option value="900">900 blocks</option><option value="3600">3,600 blocks</option></select><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+<div class="notice"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M2 6h20v4a2 2 0 0 0 0 4v4H2v-4a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2"/></svg><div><b>Private claim ticket</b><p>Share the ticket separately. Only the recipient wallet with this ticket can collect the payment.</p></div></div>
+<button class="primary">Review transfer <svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
 </form>
-<form hidden id="claim"><h2>Collect a transfer</h2><p>Paste the private ticket in the receiving wallet’s browser. Never enter your seed phrase.</p>
-<label for="ticket">Private ticket</label><textarea id="ticket" rows="4" autocomplete="off" spellcheck="false" placeholder="ps1.…" required></textarea>
-<p>The ticket stays in this tab. The wallet signs a claim containing a separate cryptographic proof.</p>
-<button class="primary">Verify ticket</button></form>
-<form hidden id="request"><h2>Request a payment</h2><p>Share a link or QR code containing only your address and requested amount. Confirm the request with the payer separately.</p>
-<label for="ask">Amount in test GNOT</label><input id="ask" class="field" inputmode="decimal" placeholder="0.00" required>
-<button class="primary">Create request</button></form>
+<form hidden id="claim"><h2>Collect a transfer</h2><p>Use the wallet named by the sender. You’ll need enough test GNOT to cover the network fee.</p>
+<label for="ticket">Private ticket</label><div class="field private"><input type="password" id="ticket" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="100" placeholder="ps1.…" required><button type="button" id="visibility" aria-pressed="false" aria-controls="ticket" class="link">Show</button></div>
+<p class="hint">Keep this ticket private. Do not save it as a browser password.</p>
+<div class="notice"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg><div><b>Verified on this device</b><p>The ticket stays in this tab. Only a cryptographic proof goes on chain. Never enter your wallet recovery phrase.</p></div></div>
+<button class="primary">Verify ticket <svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></form>
+<form hidden id="request"><h2>Request a payment</h2><p>Generate a QR code and link for your wallet on Onyx testnet.</p>
+<label for="ask">Requested amount</label><div class="field amount"><input id="ask" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="11" required><span class="coin"><b>G</b> GNOT</span></div>
+<div class="notice"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4m-7 4h3m4 0h.01M21 14h.01"/></svg><div><b>Share a payment request</b><p>The link contains your wallet address, network and amount. The sender must review and sign the transfer.</p></div></div>
+<button class="primary">Create request <svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></form>
 <p id="error" class="error" role="alert" hidden></p>
 </section>
 <aside>
 <section class="balance">
-<svg class="art" viewBox="0 0 280 220" aria-hidden="true"><g id="curves" transform="translate(175 107) rotate(-32)"></g></svg>
-<div class="line"><span id="owner">Total in escrow · all wallets</span><span class="test">ONYX · TEST</span></div>
+<svg class="art" viewBox="0 0 480 226" preserveAspectRatio="none" aria-hidden="true"><g id="curves"></g></svg>
+<div class="owner"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></svg><span id="owner">Total in escrow</span></div>
 <div class="total"><strong id="balance">—</strong> GNOT</div>
-<button id="address">View public realm ↗</button>
-<div class="held line"><span id="summary">Read-only access</span><button id="refunds">Refund center ↗</button></div>
+<button id="address">View realm ↗</button>
+<div class="held line"><span id="summary">All wallets</span><button id="refunds"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 10h12a6 6 0 1 1 0 12h-4M9 4l-6 6 6 6"/></svg> Refund center</button></div>
 </section>
 <section class="card history">
-<div class="line"><h2 id="feed">Live receipts</h2><button id="reload" class="link">Refresh ↻</button></div>
-<div id="items"></div><button id="more" hidden class="link">Load earlier transfers</button>
-<form id="search"><input id="number" type="number" min="1" max="999999999" required placeholder="Transfer number" aria-label="Transfer number"><button class="primary">Verify</button></form>
-<small id="origin">Public test payments between two project wallets.</small>
+<div class="line"><h2 id="feed">Live receipts</h2><button id="reload" aria-label="Refresh activity" title="Refresh activity"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5l-3 4m0-6v6h6M4 13a8 8 0 0 0 14 5l3-4m0 6v-6h-6"/></svg></button></div>
+<small id="origin">Public transfers on Onyx testnet</small>
+<div id="activity" hidden><div role="group" aria-label="Filter your transfers"><button aria-pressed="true" data-show="all">All</button><button aria-pressed="false" data-show="sent">Sent</button><button aria-pressed="false" data-show="received">Received</button><button aria-pressed="false" data-show="pending">Open</button></div>
+<button id="export" title="Download all transfers for this wallet" aria-label="Download all transfers as CSV" class="link"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>CSV</button></div>
+<div id="items" aria-busy="true"></div><button id="more" hidden class="link">Load earlier transfers</button>
+<form id="search" class="field"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6"/></svg><input id="number" type="number" min="1" max="999999999" required placeholder="Transfer number" aria-label="Transfer number"><button class="link">Verify <svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></form>
 </section>
 </aside></div>
-<footer class="line"><span>Onyx only · Test tokens · Experimental software</span><div><a href="https://faucet.gno.land/" target="_blank" rel="noreferrer">Test faucet ↗</a> · <a id="realm" target="_blank" rel="noreferrer">Gno realm ↗</a></div></footer>
+<footer class="line"><span><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg> Onyx testnet · Test tokens · Experimental software</span><div><a href="https://github.com/duclucky/pairsend" target="_blank" rel="noreferrer">GitHub ↗</a><a id="realm" target="_blank" rel="noreferrer">Gno realm ↗</a></div></footer>
 </main>
 <dialog id="dialog" aria-labelledby="heading"><button id="closeModal" aria-label="Close">×</button><h2 id="heading"></h2><div id="detail"></div><p id="modalError" class="error" role="alert" hidden></p></dialog>
 <div id="toast" role="status" hidden></div>

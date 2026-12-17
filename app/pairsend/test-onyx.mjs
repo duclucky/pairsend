@@ -3,10 +3,12 @@ import {readFileSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {preview} from './preview.mjs'
 import {startChain} from './chain.mjs'
-import {rpcUrl,explorer,valid,units,display,realm,demoPayer,demoRecipient} from './dist/onyx/network.mjs'
+const main=process.argv.includes('--mainnet')
+const site=main?'mainnet':'onyx'
+const {rpcUrl,explorer,valid,units,display,realm,demoPayer,demoRecipient,chain:networkId}=await import('./dist/'+site+'/network.mjs')
 if(existsSync('../.cache/browsers'))process.env.PLAYWRIGHT_BROWSERS_PATH ||=resolve('../.cache/browsers')
 const {chromium}=await import('@playwright/test')
-const app=await preview(0)
+const app=await preview(0,site)
 const browser=await chromium.launch()
 const live=process.argv.includes('--live')
 let local
@@ -18,8 +20,8 @@ async function visit(w){
   page.on('request',r=>bodies.push(r.url(),r.postData()||''))
   if(local){
     // Production bundle is untouched. Swap only public network constants for the isolated chain.
-    await page.route('**/network.mjs',r=>r.fulfill({contentType:'text/javascript',body:readFileSync('dist/onyx/network.mjs','utf8')
-      .replaceAll(realm,local.realm).replaceAll('onyx-1',local.chain)
+    await page.route('**/network.mjs',r=>r.fulfill({contentType:'text/javascript',body:readFileSync('dist/'+site+'/network.mjs','utf8')
+      .replaceAll(realm,local.realm).replaceAll(networkId,local.chain)
       .replaceAll(demoPayer,local.accounts.Ana).replaceAll(demoRecipient,local.accounts.Bao)}))
     await page.route(rpcUrl+'/',async r=>{
       if(await page.evaluate(()=>window.down===true))return r.abort()
@@ -38,13 +40,17 @@ async function visit(w){
       const who=Object.keys(local.accounts).find(n=>local.accounts[n]===caller)
       assert.ok(who)
       calls.push(JSON.stringify(request))
-      const tx=local.invoke(who,func,args,send?parseInt(send):0)
+      const cap=messages[0].value.max_deposit
+      assert.equal(cap,func==='Lock'?'280000ugnot':'5000ugnot')
+      const tx=local.invoke(who,func,args,send?parseInt(send):0,parseInt(cap))
       assert.ok(tx.ok,tx.error)
       return {status:'success',data:{hash:tx.hash}}
     })
     await page.addInitScript(({accounts,chain})=>{
       window.who='Ana';window.chain=chain
+      window.listeners={}
       window.adena={
+        On:(event,fn)=>{window.listeners[event]=fn},
         AddEstablish:async()=>({status:'success'}),
         GetAccount:async()=>({status:'success',data:{address:accounts[window.who],chainId:window.chain}}),
         DoContract:async req=>{
@@ -79,6 +85,21 @@ try{
   assert.equal(display(units('1.004500')),'1.0045')
   assert.throws(()=>units('0.0000001'))
   if(live){
+    const slow=await browser.newPage()
+    let release
+    const waitForRPC=new Promise(done=>{release=done})
+    await slow.route(rpcUrl+'/',async r=>{await waitForRPC;await r.continue()})
+    await slow.goto(app.url,{waitUntil:'domcontentloaded'})
+    await slow.fill('#amount','1.001')
+    await slow.click('[data-tab="request"]')
+    await slow.waitForSelector('#ask')
+    assert.equal(await slow.getAttribute('#items','aria-busy'),'true')
+    release()
+    await wait(slow,'items','Collected')
+    await slow.click('[data-tab="send"]')
+    assert.equal(await slow.inputValue('#amount'),'1.001')
+    console.log('PASS slow RPC does not block form input or reset amount')
+    await slow.close()
     const p=await visit(1280)
     await wait(p,'items','Collected')
     await wait(p,'items','Refunded')
@@ -93,7 +114,7 @@ try{
     await wait(p,'items','Collected')
     for(const width of [1280,820,375,320]){
       await p.setViewportSize({width,height:940});await fit(p)
-      if([1280,375].includes(width))await p.screenshot({path:'../../.hackathon/evidence/onyx-'+width+'.png',fullPage:true})
+      if([1280,375].includes(width))await p.screenshot({path:'../../.hackathon/evidence/'+site+'-'+width+'.png',fullPage:true})
     }
     console.log('PASS live read-only RPC and browser receipts, no extension fallback, four widths')
   }else{
@@ -111,7 +132,10 @@ try{
     await b.waitForSelector('#detail canvas')
     assert.ok(await b.locator('canvas').evaluate(c=>c.width>130))
     await fit(b);await close(b)
-    await a.goto(app.url+'/#request='+Bao+'&ugnot=11000001')
+    await a.goto(app.url+'/#request='+Bao+'&ugnot=11000001'+(main?'':'&network=gnoland-1'))
+    await wait(a,'error','another network')
+    assert.equal(await a.inputValue('#amount'),'')
+    await a.goto(app.url+'/#request='+Bao+'&ugnot=11000001'+(main?'&network=gnoland-1':''))
     await a.waitForFunction(()=>document.querySelector('#to').value.startsWith('g1'))
     assert.equal(await a.inputValue('#amount'),'11.000001')
     await wait(a,'risk','Large first')
@@ -132,17 +156,25 @@ try{
     const token=await a.innerText('.code')
     assert.ok(token.startsWith('ps1.1.'))
     assert.equal(calls.length,1)
+    a.once('dialog',d=>d.dismiss())
+    await close(a)
+    assert.ok(await a.locator('#dialog').isVisible())
+    assert.equal(await a.innerText('.code'),token)
     assert.equal(await local.custody(),11000001)
     a.once('dialog',d=>d.accept())
     await close(a)
     await switchTo(b,'Minh')
     await b.click('[data-tab="claim"]')
     await b.fill('#ticket',token)
-    await b.click('#claim button')
+    assert.equal(await b.getAttribute('#ticket','type'),'password')
+    await b.click('#visibility')
+    assert.equal(await b.getAttribute('#ticket','type'),'text')
+    await b.click('#visibility')
+    await b.click('#claim .primary')
     await wait(b,'error','different wallet')
     await switchTo(b,'Bao')
     await b.fill('#ticket',token)
-    await b.click('#claim button')
+    await b.click('#claim .primary')
     await wait(b,'heading','Ticket verified')
     await fit(b)
     await submit(b);await wait(b,'detail','Collected')
@@ -167,6 +199,24 @@ try{
     await wait(a,'detail','Refundable')
     await submit(a);await wait(a,'detail','Refunded')
     assert.equal(await local.custody(),0)
+    await close(a)
+    await a.click('[data-show="received"]')
+    await wait(a,'items','No matching')
+    await a.click('[data-show="sent"]')
+    await wait(a,'items','Collected')
+    const [download]=await Promise.all([a.waitForEvent('download'),a.click('#export')])
+    const csv=readFileSync(await download.path(),'utf8')
+    assert.equal(csv.trim().split('\n').length,3)
+    assert.ok(csv.includes('Refunded')&&csv.includes('Collected')&&!csv.includes(token.split('.')[2]))
+    console.log('PASS private ticket visibility, direction filters and export without secrets')
+    await a.evaluate(()=>window.listeners.changedNetwork())
+    await a.waitForSelector('#walletWarning')
+    const count=calls.length
+    await a.click('#send .primary');await wait(a,'error','Wallet changed')
+    assert.equal(calls.length,count)
+    await a.click('#connect')
+    await a.waitForSelector('#walletWarning',{state:'hidden'})
+    console.log('PASS provider network events suspend signing until reconnect')
     console.log('PASS verified route, changed recipient blocked, sender refund. Adena API is a test double backed by signed local Gno transactions.')
   }
   assert.deepEqual(errors,[])

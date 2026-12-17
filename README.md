@@ -1,46 +1,50 @@
 # PairSend
 
-Protect a payment when you know how to reach someone but might have copied the wrong wallet address.
+Protect a GNOT payment when you know how to reach someone but might have copied the wrong wallet address.
 
-[Open PairSend on Onyx](https://pairsend.vercel.app/) · [Watch the 67-second demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4) · [Read the Gno realm](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow)
+[Use PairSend](https://pairsend.vercel.app/) · [Try Onyx testnet](https://pairsend.vercel.app/onyx/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow) · [Watch the original 67-second demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4)
 
-## Try it without a wallet
+![PairSend payment form and public receipts](demo/pairsend.png)
 
-Open the app and verify payment **1**. The recipient collected 0.1 test GNOT. Verify payment **2** to see 0.05 test GNOT returned to the sender after expiry. Follow the link in either receipt to compare it with the independent Gno renderer.
+## Verify a payment without a wallet
 
-[Receipt 1](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) · [Receipt 2](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2) · [Public transactions and events](proof/onyx-proof.json)
+Open a receipt and follow **Check independently on Gno**. The client reads public records directly from the selected network. Anyone can compare the amount, wallets, deadline, prior route and outcome against the on-chain renderer.
 
-The video starts on an isolated Gno chain with disposable accounts. At 00:44 it switches to the two public Onyx receipts. The recording has English captions and no audio.
+| Network | Collected before cutoff | Returned after expiry | Independent evidence |
+| --- | --- | --- | --- |
+| Gno Mainnet | [#1 · 0.01 GNOT](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) | [#2 · 0.005 GNOT](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2) | [Transactions](proof/mainnet-proof.json) |
+| Onyx | [#1 · 0.1 test GNOT](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) | [#2 · 0.05 test GNOT](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2) | [Transactions](proof/onyx-proof.json) |
+
+[Mainnet walkthrough](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-mainnet.mp4) shows the production client. The [original demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4) shows a wrong address, a refund and a successful claim on an isolated Gno chain. At 00:44 it switches to the earlier Onyx UI. Both videos use English captions.
 
 ## Why a separate ticket?
 
-A sender wants to pay Bao but pastes Minh’s address. With PairSend, the sender locks funds for that address and shares a one-time ticket with Bao over a separate, trusted channel. Bao has the ticket. Minh controls the wallet. Neither can collect. Once the deadline arrives, the sender can submit a refund.
+Ana wants to pay Bao but pastes Minh’s address. She locks the payment against that address and shares a one-time ticket with Bao through a trusted channel. Bao has the ticket. Minh controls the wallet. Neither can collect. When the deadline arrives, Ana can sign a refund.
 
-1. **Lock** deposits native test GNOT in a Gno realm. The browser generates an Ed25519 ticket and publishes only its verification key.
-2. **Claim** requires the named wallet and a ticket signature before the cutoff block. The signature binds the chain, realm, transfer, amount, participants, deadline and prior route.
-3. **Refund** returns the principal to the original sender on request at or after the cutoff, provided the payment is still open. The realm enforces both settlement paths even if the website disappears.
-4. **Repeat** can pin a recipient to an earlier paid receipt. The realm checks the previous sender and destination before accepting the deposit.
+1. **Lock** deposits native GNOT into a realm. The browser generates an Ed25519 ticket and publishes only its verification key.
+2. **Claim** requires the designated wallet and a ticket signature before the cutoff. The signature binds chain, realm, transfer, amount, both accounts, deadline and prior route.
+3. **Refund** returns the unclaimed principal to the original sender on request at or after the cutoff. The realm enforces both paths even if the website disappears.
+4. **Repeat** can pin a payment to the route on an earlier paid receipt. The realm checks the sender and recipient again. Every payment needs a fresh ticket.
 
-Only payments created through PairSend have this protection. A person who controls both factors can collect. A compromised communication channel, lost ticket, public payment history, storage costs and network fees matter. Never put a private ticket in a URL or public realm input.
+**Use Onyx for experiments.** PairSend is unaudited. Mainnet uses real GNOT. Only deposits through this realm have these protections. A person controlling both factors can collect. Payment history is public. Fees and storage deposits are separate. A lost ticket means waiting for the sender to refund. Never put a ticket in a URL or public input.
 
-## Inspect the pilot
+## Reproduce the checks
 
-- Network `onyx-1` · [deployed module](proof/onyx-module) · [contract tests](app/pairsend/realm/escrow_test.gno)
-- Realm `gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow`
-- Two project wallets signed the public pilot with gnokey. The automated signing suite uses a simulated Adena provider backed by signed local transactions. Use only test funds. The prototype has no security audit or mainnet deployment.
+The two deployments share the [same namespaced source](proof/onyx-module) and [contract tests](app/pairsend/realm/escrow_test.gno). Two project wallets signed the public checks with gnokey. Browser signing tests use an Adena API test double with real local transactions. Interactive approval in the wallet extension remains unverified.
 
-Use Node 24 and start at the repository root. The verification command queries public RPC and gnoweb, compares the deployed code and checks the seven recorded transactions, both settlements and their bank events.
+Run from the repository root with Node 24. The verification commands read public RPC and gnoweb, check the deployer, compare source and reconcile the bank events with both settlements.
 
 ```sh
 cd app/pairsend
 npm ci --ignore-scripts
-npm run build:onyx
+npm run build
+node verify-mainnet.mjs
 node verify-onyx.mjs
-npm run preview:onyx
+npm run preview
 ```
 
-Open [the local preview](http://127.0.0.1:4318). See [setup, protocol and test instructions](app/pairsend/README.md) for the pinned Gno toolchain and Playwright. Run `npm test`, `npm run test:onyx` and `npm run test:settlements` with those prerequisites.
+Open [the local preview](http://127.0.0.1:4318/). See [setup, recovery and tests](app/pairsend/README.md) for the pinned Gno toolchain and Playwright. Run `npm test`, `npm run test:settlements`, `npm run test:mainnet`, `npm run test:onyx` and `npm run test:release` with those prerequisites.
 
-For static hosting, copy the contents of `app/pairsend/dist/onyx/` and [vercel.json](deployment/vercel.json) into a clean directory. Deploy that directory alone. Keep the local simulator and its disposable signing service on loopback.
+For static hosting, copy a fresh build of `app/pairsend/dist/mainnet/` to the site root and `app/pairsend/dist/onyx/` to the site's `onyx/` directory. Add [vercel.json](deployment/vercel.json) at the root. Keep the local simulator and its disposable signing service on loopback.
 
 [Address poisoning research](https://www.usenix.org/conference/usenixsecurity25/presentation/tsuchiya) · [Gno](https://github.com/gnolang/gno) · [Adena](https://docs.adena.app/)

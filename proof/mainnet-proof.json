@@ -1,0 +1,157 @@
+{
+  "checkedAt": "2026-12-17T11:26:37.497Z",
+  "head": 2346823,
+  "meta": {
+    "path": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow",
+    "status": "live",
+    "creator": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+    "height": 2345867,
+    "max_deposit": "2600000ugnot"
+  },
+  "explorer": "https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow",
+  "codeSHA256": "8e3889372a056fff7db07cdefda0dced031c0537ae04e9fbb461c98de0938e0b",
+  "transactions": [
+    {
+      "label": "funding",
+      "height": "2323574",
+      "hash": "dDRAWb5HWJtojdxby5qmWgd6A/XgpLJJ4iB3NorAk6g=",
+      "gasUsed": "31873399",
+      "events": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1vtq652dk2tdznznxdn0m9jsmuruq0wlvtqfhz8",
+          "to": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+          "coins": "50000000ugnot"
+        }
+      ]
+    },
+    {
+      "label": "deploy",
+      "height": "2345867",
+      "hash": "9OD174+JCZmsDY0MeBscSRff6SfGZWNboDYEZZscOMg=",
+      "gasUsed": "9591904",
+      "events": []
+    },
+    {
+      "label": "fund recipient",
+      "height": "2346797",
+      "hash": "UWEXLItBzXjaxL95vaY5A/jt5lgjPIGPJNY/lsGuvNE=",
+      "gasUsed": "1238187",
+      "events": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+          "to": "g1ed80r3f5cghmv96v24rfrprcdchpf78cptyzlq",
+          "coins": "12000ugnot"
+        }
+      ]
+    },
+    {
+      "label": "lock 1",
+      "height": "2346802",
+      "hash": "qgWTRFWa83dgbcQwbWcin/X3BBodDgCnoc2lcAQC1SU=",
+      "gasUsed": "4348119",
+      "events": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+          "to": "g1e823jwxu9nze27xm5qp8wnvdsrgj39f8h7py03",
+          "coins": "10000ugnot"
+        },
+        {
+          "@type": "/tm.StorageDepositEvent",
+          "bytes_delta": "2259",
+          "fee_delta": "225900ugnot",
+          "pkg_path": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow"
+        }
+      ]
+    },
+    {
+      "label": "claim 1",
+      "height": "2346807",
+      "hash": "VSDGpGfBU3WFCgMzOkPLYaW2mVk0c5RSeP2jDZhaMME=",
+      "gasUsed": "5070867",
+      "events": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1e823jwxu9nze27xm5qp8wnvdsrgj39f8h7py03",
+          "to": "g1ed80r3f5cghmv96v24rfrprcdchpf78cptyzlq",
+          "coins": "10000ugnot"
+        },
+        {
+          "@type": "/tm.StorageDepositEvent",
+          "bytes_delta": "8",
+          "fee_delta": "800ugnot",
+          "pkg_path": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow"
+        }
+      ]
+    },
+    {
+      "label": "lock 2",
+      "height": "2346813",
+      "hash": "DBp8rYVgetnxH1eENyijz4HL8STSuVL8JYgse/nozZ4=",
+      "gasUsed": "4229699",
+      "events": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+          "to": "g1e823jwxu9nze27xm5qp8wnvdsrgj39f8h7py03",
+          "coins": "5000ugnot"
+        },
+        {
+          "@type": "/tm.StorageDepositEvent",
+          "bytes_delta": "1901",
+          "fee_delta": "190100ugnot",
+          "pkg_path": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow"
+        }
+      ]
+    },
+    {
+      "label": "refund 2",
+      "height": "2346819",
+      "hash": "81M6JHgQdleCVZfoF8gT6vJxr6QtgXVCJpLZZ0YPstM=",
+      "gasUsed": "2987612",
+      "events": [
+        {
+          "@type": "/bank.TransferEvent",
+          "from": "g1e823jwxu9nze27xm5qp8wnvdsrgj39f8h7py03",
+          "to": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+          "coins": "5000ugnot"
+        },
+        {
+          "@type": "/tm.StorageDepositEvent",
+          "bytes_delta": "12",
+          "fee_delta": "1200ugnot",
+          "pkg_path": "gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow"
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "id": 1,
+      "from": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+      "to": "g1ed80r3f5cghmv96v24rfrprcdchpf78cptyzlq",
+      "amount": "10000",
+      "cutoff": 2346862,
+      "ticket": "c3225cb95432a48702733eed05895e4319c4b385b2a0c4e42a7b576392f8763a",
+      "status": "paid",
+      "via": 0
+    },
+    {
+      "id": 2,
+      "from": "g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg",
+      "to": "g1ed80r3f5cghmv96v24rfrprcdchpf78cptyzlq",
+      "amount": "5000",
+      "cutoff": 2346816,
+      "ticket": "432d029b68f5775bc7c591e643358944c5a2bf707e4f980d6fdbe558c62c9178",
+      "status": "refunded",
+      "via": 1
+    }
+  ],
+  "walletBalances": [
+    "47738300",
+    "15000"
+  ],
+  "custody": "0"
+}
