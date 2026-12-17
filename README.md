@@ -2,11 +2,11 @@
 
 Protect a GNOT payment when you know how to reach someone but might have copied the wrong wallet address.
 
-[Use PairSend V2](https://pairsend.vercel.app/v2/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) · [V1 tickets and receipts](https://pairsend.vercel.app/) · [Watch the narrated demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-story.mp4)
+[Use PairSend V2](https://pairsend.vercel.app/v2/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/v2/escrow) · [V1 tickets and receipts](https://pairsend.vercel.app/) · [Watch the V2 demo on YouTube · 1:44](https://youtu.be/X_RtuTRkIno)
 
 ![PairSend V2 on mainnet with the refunded first payment](demo/v2-mainnet.png)
 
-The 107-second [walkthrough](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-story.mp4) shows a mistaken address, a refund and a successful payment. It uses signed local Gno transactions with a simulated wallet, skips the expiry wait, then switches to V1 mainnet receipts at 01:25. [English captions](demo/pairsend-story.srt) and synthesized voiceover are included. The [original 67-second demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4) is also available.
+The [V2 walkthrough](https://youtu.be/X_RtuTRkIno) shows how a sender recovers a payment sent to the wrong wallet and how the intended recipient collects a new payment. These steps use signed local Gno transactions with a simulated wallet. [Jump to 01:10](https://youtu.be/X_RtuTRkIno?t=70) to verify V2 receipt #1 on Gno Mainnet and compare storage deposits and fees. The video includes English captions and synthetic narration.
 
 ## V2 on Gno Mainnet
 
@@ -34,7 +34,9 @@ Open a receipt and follow **Check independently on Gno**. The client reads publi
 | Mainnet V1 | [#1 · 0.01 GNOT](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) | [#2 · 0.005 GNOT](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2) | [Transactions](proof/mainnet-proof.json) |
 | Onyx | [#1 · 0.1 test GNOT](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:1) | [#2 · 0.05 test GNOT](https://onyx.testnets.gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow:2) | [Transactions](proof/onyx-proof.json) |
 
-[Mainnet walkthrough](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-mainnet.mp4) shows the production client. The [original demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4) shows a wrong address, a refund and a successful claim on an isolated Gno chain. At 00:44 it switches to the earlier Onyx UI. Both videos use English captions.
+[Earlier narrated walkthrough](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-story.mp4) · [V1 mainnet walkthrough](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend-mainnet.mp4) · [V1 English captions](demo/pairsend-story.srt)
+
+The [original demo](https://raw.githubusercontent.com/duclucky/pairsend/main/demo/pairsend.mp4) shows a wrong address, a refund and a successful claim on an isolated Gno chain. At 00:44 it switches to the earlier Onyx UI. The video includes English captions.
 
 ## Why a separate ticket?
 
