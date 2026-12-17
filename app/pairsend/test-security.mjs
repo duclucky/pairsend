@@ -40,5 +40,16 @@ try{
  assert.equal(c.invoke('Ana','Refund',[1]).error,'already settled')
  assert.equal(await c.custody(),0)
  console.log('PASS rejected altered proof fields:',failures.join(', '))
+ // Someone copying a public ticket must not block the original sender,
+ // and the same sender must never reuse a ticket after settlement.
+ assert.equal(c.invoke('Ana','Lock',[Bao,ticket,180,0],1000).error,'ticket reused')
+ assert.ok(c.invoke('Minh','Lock',[Bao,ticket,180,0],1000).ok)
+ assert.equal(await c.query('Find("'+Ana+'","'+ticket+'")'),await c.query('Receipt(1)'))
+ assert.equal(await c.query('Find("'+Minh+'","'+ticket+'")'),await c.query('Receipt(2)'))
+ const copied=await c.receipt(2)
+ assert.equal(c.invoke('Bao','Claim',[2,proof]).error,'ticket mismatch')
+ assert.ok(c.invoke('Bao','Claim',[2,await prove(c,copied,Bao,secret)]).ok)
+ assert.equal(await c.custody(),0)
+ console.log('PASS sender-scoped lookup, ticket reuse after settlement and cross-transfer replay')
  console.log('PASS signer constraint, cutoff, single settlement, zero remaining custody')
 }finally{c.close()}

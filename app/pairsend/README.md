@@ -1,5 +1,20 @@
 # PairSend
 
+## Compact storage release
+
+Historical receipts and the original clients use `realm/`. [V2 status](https://pairsend.vercel.app/v2/) checks the new mainnet package before enabling the wallet. The separate candidate in `realm-v2/` stores up to 12 records per page, changes one state byte at settlement and archives wallet history in 12-ID pages. It uses the full SHA-256 digest of a fixed-width payer and public key for the reuse index. It preserves the receipt format and Ed25519 proof fields. A different realm path gives signatures a separate domain.
+
+From this directory with the same Gno tools, Node dependencies and Chromium as the original tests, run these commands.
+
+```powershell
+npm run test:storage
+npm run test:compact
+```
+
+The comparison uses two disposable local chains and reads storage events, gas and wallet balances for 26 locks, 25 claims and one refund per version. The compact suite includes a browser provider double backed by locally signed transactions. Run `npm run test:v2` after building to check the source gate and V2 flow. The compact benchmark uses separate test caps. No public endpoint is changed. The local cap is a test condition and does not determine actual storage charges.
+
+Do not redirect a v1 ticket or receipt number to v2. V2 uses the separate /pairsend/v2/escrow path, ps2 tickets and explicit versioned links. Retain the v1 client for existing links and pending payments. Each realm has independent payment numbers and wallet histories.
+
 ## Public clients • 17 December 2026
 
 [Mainnet](https://pairsend.vercel.app/) · [Onyx](https://pairsend.vercel.app/onyx/) · [Mainnet realm](https://gno.land/r/g1f2ywmqynvfl6vcc74r5krhnsjzhmz08sw6uucg/pairsend/escrow)

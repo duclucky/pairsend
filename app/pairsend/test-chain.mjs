@@ -4,6 +4,7 @@ import {startChain,fee} from './chain.mjs'
 import {createTicket,prove,payload,unpack} from './web/ticket.mjs'
 const c=await startChain()
 const {Ana,Bao,Minh}=c.accounts
+const compact=process.env.PAIRSEND_LOCAL_VERSION==='v2'
 let n=0
 const run=(want,...args)=>{
  const result=c.invoke(...args)
@@ -53,11 +54,19 @@ try {
    assert.equal(transfers[0].to,c.accounts[name])
    assert.equal(transfers[0].coins,amount+'ugnot')
    const deposit=events.filter(x=>x['@type']==='/tm.StorageDepositEvent').reduce((n,x)=>n+parseInt(x.fee_delta),0)
+   if(compact)assert.equal(deposit,0)
    const delta=await c.balance(name)-old
    console.log(name,'net change',delta,'gross',amount,'fee',fee,'storage',deposit)
    assert.equal(delta,amount-fee-deposit)
  }
- run('not enough deposit','Bao','Claim',[1,sig],0,1)
+ // V2 updates a byte in place. A failed Lock must roll back the
+ // ticket, history and custody even when storage is underfunded.
+ if(compact){
+   run('not enough deposit','Ana','Lock',[Bao,b.ticket,20,0],amount,1)
+   assert.equal(await c.receipt(2),null)
+   assert.equal(await c.query('Find("'+Ana+'","'+b.ticket+'")'),'')
+   assert.equal(await c.query('History("'+Ana+'",0)'),'0;'+await c.query('Receipt(1)')+';')
+ }else run('not enough deposit','Bao','Claim',[1,sig],0,1)
  assert.deepEqual(await c.receipt(1),p)
  assert.equal(await c.custody(),amount)
  const before=await c.balance('Bao')

@@ -6,6 +6,8 @@ const $=id=>document.getElementById(id)
 const modal=$('dialog'), detail=$('detail')
 const short=a=>a.slice(0,7)+'…'+a.slice(-5)
 const main=document.body.classList.contains('mainnet')
+const v2=document.body.dataset.version==='2'
+const versionSuffix=v2?'&version=2':''
 const networkId=main?'gnoland-1':'onyx-1'
 if(network!==(main?'Gno Mainnet':'Onyx testnet')){
   $('warning').hidden=false
@@ -288,7 +290,7 @@ $('export').onclick=()=>safe(async()=>{
   const file=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=file
-  a.download='pairsend-'+networkId+'-'+user.slice(-6)+'-block-'+block+'.csv'
+  a.download=(v2?'pairsend-v2-':'pairsend-')+networkId+'-'+user.slice(-6)+'-block-'+block+'.csv'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(file),30000)
   note('Exported '+rows.length+' transfers')
@@ -310,7 +312,7 @@ $('refunds').onclick=()=>safe(async()=>{
   if(!pending.length)node(detail,'p','No unclaimed outgoing payments.')
 })
 function facts(p,amount=true){
-  row('Network',network)
+  row('Network',v2?network+' · PairSend V2':network)
   row('From',p.from,true);row('To',p.to,true)
   if(amount)row('Amount',price(p.amount))
   if(p.cutoff)row(p.status==='locked'?'Claim before':'Cutoff','Block #'+p.cutoff)
@@ -331,7 +333,7 @@ function showReceipt(p){
   const link=node(detail,'a','Check independently on Gno ↗','link')
   link.href=explorer+':'+p.id;link.target='_blank';link.rel='noreferrer'
   const publicUrl=new URL(location.pathname,location.origin)
-  publicUrl.hash='receipt='+p.id+'&network='+networkId
+  publicUrl.hash='receipt='+p.id+'&network='+networkId+versionSuffix
   button('Copy public receipt link',()=>copy(publicUrl.href),'secondary receipt-link')
   if(!user&&p.status==='locked')button('Connect to manage',async()=>{await connect();await inspect(p.id)})
   if(phase(p)==='Refundable'&&p.from===user){
@@ -364,7 +366,7 @@ function issued(p,key){
   $('amount').value=''
   $('requestNotice').hidden=true
   history.replaceState(null,'',location.pathname)
-  const text='ps1.'+p.id+'.'+key.secret
+  const text=(v2?'ps2.':'ps1.')+p.id+'.'+key.secret
   secret=text
   start('Transfer #'+p.id+' locked')
   facts(p)
@@ -435,7 +437,10 @@ form('send',async()=>{
   })
 })
 form('claim',async()=>{
-  const {id,secret:material}=unpack($('ticket').value)
+  const token=$('ticket').value.trim()
+  if(v2&&!token.startsWith('ps2.'))throw Error('Use a V2 ticket here. Open PairSend V1 for a ps1 ticket.')
+  if(!v2&&token.startsWith('ps2.'))throw Error('Open PairSend V2 for this ticket.')
+  const {id,secret:material}=unpack(v2?'ps1.'+token.slice(4):token)
   const a=await checked()
   const [p,h]=await Promise.all([receipt(id),height()])
   const proof=await prove({...scope,height:h},p,a,material)
@@ -450,7 +455,7 @@ form('request',async()=>{
   const amount=units($('ask').value.trim())
   const a=await checked()
   const url=new URL(location.pathname,location.origin)
-  url.hash='request='+a+'&ugnot='+amount+'&network='+networkId
+  url.hash='request='+a+'&ugnot='+amount+'&network='+networkId+versionSuffix
   start('Request '+price(amount))
   row('Recipient',a,true)
   draw(url.href)
@@ -464,8 +469,8 @@ $('help').onclick=()=>safe(()=>{
   node(detail,'p','Share the ticket over a separate trusted channel. A person who controls both the named wallet and the ticket can collect. A transfer made outside PairSend cannot be recovered here.')
   node(detail,'p','If this site goes offline, open the realm on gnoweb, look up the number and sign Refund with that number from the original wallet at or after cutoff. Never enter the ticket in gnoweb.')
   if(main)node(detail,'p','This app is unaudited. To try the flow using test tokens, select Onyx testnet in the network menu.')
-  button('View a collected payment',()=>inspect(1),'secondary')
-  button('View a refunded payment',()=>inspect(2),'secondary')
+  if(!v2)button('View a collected payment',()=>inspect(1),'secondary')
+  if(!v2)button('View a refunded payment',()=>inspect(2),'secondary')
   const link=node(detail,'a','Open the realm ↗','link')
   link.href=explorer;link.rel='noreferrer';link.target='_blank'
 })
@@ -492,6 +497,13 @@ $('blocks').onchange=duration
 duration()
 function requestLink(){
   const params=new URLSearchParams(location.hash.slice(1))
+  if((params.has('receipt')||params.has('request'))&&
+    (params.getAll('version').length>1||(params.get('version')??'1')!==(v2?'2':'1'))){
+    selected=null;tab('send');$('amount').value=$('to').value='';risk()
+    $('error').hidden=false
+    $('error').textContent='This link belongs to another PairSend version. Open the original link.'
+    return
+  }
   if(params.has('receipt')){
     if(params.get('network')!==networkId || !/^[1-9]\d{0,8}$/.test(params.get('receipt'))){
       $('error').hidden=false

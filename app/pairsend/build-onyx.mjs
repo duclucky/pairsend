@@ -26,3 +26,30 @@ for(const site of ['onyx','mainnet']){
   writeFileSync(out+'/LICENSES.txt',license)
   console.log('Built '+out)
 }
+
+// Build the compact release in its own directory. Existing URLs always use V1.
+const out='dist/v2'
+mkdirSync(out,{recursive:true})
+for(const f of ['base.mjs','qr.mjs','ticket.mjs','client.mjs','mark.svg','wallet.svg','share.png','manrope.woff2','LICENSES.txt']){
+  copyFileSync('dist/mainnet/'+f,out+'/'+f)
+}
+const mainPage=read('dist/mainnet/index.html')
+const v2Page=mainPage.replace('src="./client.mjs"','src="./v2-gate.mjs"')
+  .replace('<body class="mainnet">','<body class="mainnet" data-version="2">'+read('onyx/v2-gate.html'))
+  .replace('<header>','<header hidden>').replace('<main class="wrap" id="workspace">','<main class="wrap" id="workspace" hidden><a class="versionLink" href="/">← V1 tickets and receipts</a>')
+  .replaceAll('PairSend · Gno Mainnet','PairSend V2 · Gno Mainnet')
+  .replace('Protected payments','Protected payments · V2')
+  .replace('ps1.…','ps2.…').replace('Switch network','Switch to V1')
+  .replace('Gno Mainnet · Real funds','Gno Mainnet · V2 · Real funds')
+writeFileSync(out+'/index.html',v2Page)
+writeFileSync('dist/mainnet/index.html',mainPage.replace('Switch network</small>','Switch network</small><a href="/v2/" id="compact">PairSend V2 ↗</a>'))
+writeFileSync(out+'/onyx.css',read('dist/mainnet/onyx.css')+'\n'+read('onyx/v2-gate.css'))
+const network=read('dist/mainnet/network.mjs')
+  .replace('/pairsend/escrow','/pairsend/v2/escrow')
+  .replace("func==='Lock'?280000:5000","func==='Lock'?125000:5000")
+if(!network.includes('/pairsend/v2/escrow')||!network.includes('?125000:5000'))throw Error('V2 network build failed')
+writeFileSync(out+'/network.mjs',network)
+const {createHash}=await import('node:crypto')
+const digest=createHash('sha256').update(readFileSync('realm-v2/escrow.gno')).digest('hex')
+writeFileSync(out+'/v2-gate.mjs',read('onyx/v2-gate.mjs').replace('__ESCROW_SHA256__',digest))
+console.log('Built '+out+' with escrow SHA256 '+digest)

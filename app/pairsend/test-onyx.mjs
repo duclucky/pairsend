@@ -4,11 +4,17 @@ import {resolve} from 'node:path'
 import {preview} from './preview.mjs'
 import {startChain} from './chain.mjs'
 const main=process.argv.includes('--mainnet')
-const site=main?'mainnet':'onyx'
+const v2=process.argv.includes('--v2')
+const site=v2?'v2':main?'mainnet':'onyx'
+if(v2&&(!main||process.argv.includes('--live')||process.env.PAIRSEND_LOCAL_VERSION!=='v2'))throw Error('Use a local V2 mainnet build')
+const compact=process.env.PAIRSEND_LOCAL_VERSION==='v2'
+if(compact&&process.argv.includes('--live'))throw Error('The compact realm is local only.')
 const {rpcUrl,explorer,valid,units,display,realm,demoPayer,demoRecipient,chain:networkId}=await import('./dist/'+site+'/network.mjs')
 if(existsSync('../.cache/browsers'))process.env.PLAYWRIGHT_BROWSERS_PATH ||=resolve('../.cache/browsers')
 const {chromium}=await import('@playwright/test')
-const app=await preview(0,site)
+const app=await preview(0,v2?'mainnet':site)
+const url=app.url+(v2?'/v2/':'/')
+const suffix=v2?'&version=2':''
 const browser=await chromium.launch()
 const live=process.argv.includes('--live')
 let local
@@ -19,14 +25,23 @@ async function visit(w){
   page.on('pageerror',e=>errors.push(e.name))
   page.on('request',r=>bodies.push(r.url(),r.postData()||''))
   if(local){
-    // Production bundle is untouched. Swap only public network constants for the isolated chain.
+    // Route the candidate to local signers with local-only deposit caps.
+    if(v2)await page.route('**/v2-gate.mjs',r=>r.fulfill({contentType:'text/javascript',body:readFileSync('dist/v2/v2-gate.mjs','utf8')
+      .replace("chain!=='gnoland-1'","chain!=='"+local.chain+"'")
+      .replace("'gno.land/r/'+demoPayer+'/pairsend/v2/escrow'","'"+local.realm+"'")}))
     await page.route('**/network.mjs',r=>r.fulfill({contentType:'text/javascript',body:readFileSync('dist/'+site+'/network.mjs','utf8')
+      .replace("func==='Lock'?280000:5000",compact?"func==='Lock'?125000:1":"func==='Lock'?280000:5000")
       .replaceAll(realm,local.realm).replaceAll(networkId,local.chain)
       .replaceAll(demoPayer,local.accounts.Ana).replaceAll(demoRecipient,local.accounts.Bao)}))
     await page.route(rpcUrl+'/',async r=>{
       if(await page.evaluate(()=>window.down===true))return r.abort()
       const params=r.request().postDataJSON()
       assert.ok(['status','abci_query'].includes(params.method))
+      if(v2&&params.params.path==='vm/qpkgmeta_json'){
+        // The local package is loaded at genesis and has no public creator metadata.
+        const meta={path:local.realm,creator:local.accounts.Ana,status:'live'}
+        return r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{result:{response:{ResponseBase:{Data:btoa(JSON.stringify(meta))}}}}})
+      }
       const res=await fetch(local.endpoint,{method:'POST',body:JSON.stringify(params),headers:{'content-type':'application/json'}})
       await r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:await res.text()})
     })
@@ -41,7 +56,8 @@ async function visit(w){
       assert.ok(who)
       calls.push(JSON.stringify(request))
       const cap=messages[0].value.max_deposit
-      assert.equal(cap,func==='Lock'?'280000ugnot':'5000ugnot')
+      const expected=v2?{Lock:125000,Claim:5000,Refund:5000}:compact?{Lock:125000,Claim:1,Refund:1}:{Lock:280000,Claim:5000,Refund:5000}
+      assert.equal(cap,expected[func]+'ugnot')
       const tx=local.invoke(who,func,args,send?parseInt(send):0,parseInt(cap))
       assert.ok(tx.ok,tx.error)
       return {status:'success',data:{hash:tx.hash}}
@@ -62,7 +78,7 @@ async function visit(w){
       }
     },{accounts:local.accounts,chain:local.chain})
   }
-  await page.goto(app.url)
+  await page.goto(url)
   await page.waitForFunction(()=>document.querySelector('#height').innerText.includes('#'))
   return page
 }
@@ -132,10 +148,10 @@ try{
     await b.waitForSelector('#detail canvas')
     assert.ok(await b.locator('canvas').evaluate(c=>c.width>130))
     await fit(b);await close(b)
-    await a.goto(app.url+'/#request='+Bao+'&ugnot=11000001'+(main?'':'&network=gnoland-1'))
+    await a.goto(url+'#request='+Bao+'&ugnot=11000001'+suffix+(main?'':'&network=gnoland-1'))
     await wait(a,'error','another network')
     assert.equal(await a.inputValue('#amount'),'')
-    await a.goto(app.url+'/#request='+Bao+'&ugnot=11000001'+(main?'&network=gnoland-1':''))
+    await a.goto(url+'#request='+Bao+'&ugnot=11000001'+suffix+(main?'&network=gnoland-1':''))
     await a.waitForFunction(()=>document.querySelector('#to').value.startsWith('g1'))
     assert.equal(await a.inputValue('#amount'),'11.000001')
     await wait(a,'risk','Large first')
@@ -154,7 +170,7 @@ try{
     await submit(a);await wait(a,'heading','locked')
     await a.click('#detail .secondary')
     const token=await a.innerText('.code')
-    assert.ok(token.startsWith('ps1.1.'))
+    assert.ok(token.startsWith(v2?'ps2.1.':'ps1.1.'))
     assert.equal(calls.length,1)
     a.once('dialog',d=>d.dismiss())
     await close(a)
